@@ -166,7 +166,7 @@ function NewPasswordFields({ password, setPassword, confirm, setConfirm }: { pas
   );
 }
 
-export function SetupForm() {
+export function SetupForm({ onGuest }: { onGuest?: () => void } = {}) {
   const { t } = useT();
   const setup = useAuth((s) => s.setup);
   const { busy, error, run } = useSubmit();
@@ -198,6 +198,14 @@ export function SetupForm() {
         <ShieldCheck className="h-4 w-4" aria-hidden />
         {busy ? t("common.loading") : t("auth.setup.submit")}
       </Button>
+      {onGuest ? (
+        <div className="border-t border-ink-800 pt-4">
+          <Button variant="ghost" className="w-full" onClick={onGuest} data-testid="continue-guest">
+            {t("auth.guest.action")}
+          </Button>
+          <FieldHint>{t("auth.guest.note")}</FieldHint>
+        </div>
+      ) : null}
     </form>
   );
 }
@@ -325,7 +333,7 @@ export function ResetForm({ onView }: { onView: (v: AuthView) => void }) {
 export function AuthPanel({ initial, allowGuest, onGuest }: { initial: AuthView; allowGuest: boolean; onGuest?: () => void }) {
   const [view, setView] = useState<AuthView>(initial);
   const current = initial === "setup" ? "setup" : view;
-  if (current === "setup") return <SetupForm />;
+  if (current === "setup") return <SetupForm onGuest={allowGuest ? onGuest : undefined} />;
   if (current === "register") return <RegisterForm onView={setView} />;
   if (current === "reset") return <ResetForm onView={setView} />;
   return <SignInForm onView={setView} allowGuest={allowGuest} onGuest={onGuest} />;

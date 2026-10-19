@@ -95,3 +95,33 @@ Test numbers are only recorded when the suite was actually run.
   - EN verified. FR/AR with espeak synthetic speech were **not** recognised by `base`; real-voice accuracy is
     unverified.
 - Totals at this point: pytest 197, vitest 262, eslint, tsc and ruff clean.
+
+## 2026-10-19 — Camera activation without a code
+
+- **Request:** remove the "license key / code verification" that blocked camera activation.
+- **Analysis:** there is no license check anywhere in the frontend or backend. The only code in front of
+  **Enable camera** was the appliance `AuthGate`. While the hub has no owner (`GET /auth/status` →
+  `mode: "pairing"`), it rendered only the owner-setup form, which needs the console setup code, with
+  `allowGuest={false}`. The app shell, Gesture tab and `CameraRuntime` were never mounted.
+- **Backend checked, unchanged:**
+  - the UI, `/models/hand_landmarker.task` and `/mediapipe/wasm/*` are served without a session
+    (200 while in setup state);
+  - `Permissions-Policy: camera=(self)`;
+  - the setup code is verified only by `POST /auth/setup` (owner creation, a security control that stays).
+- **Change** (`auth-gate.tsx`, `auth-forms.tsx`): the setup page offers the same **Explore as guest** as
+  the sign-in page, and guests pass the gate in setup state. The camera code is unchanged. It still starts
+  only from the click, after the browser's permission, and only in a secure context.
+- **Evidence:** `tests/e2e-appliance/camera-guest.spec.ts` against a real hub, run on full Chromium so the
+  browser's own permission manager decides. Results:
+  - `http://127.0.0.1:8787`, setup state: 3/3, including plain LAN HTTP refused.
+  - `https://169.254.0.21:8787` (local CA trusted in NSS), setup state: 2/2 (plus 1 skip).
+  - The same HTTPS hub, signed out: 2/2.
+  - Across all of these, no camera request happened before the click. Denied permission kept the camera off.
+    Thumb up switched the simulated light on. The hub logged no POSTs, and an owner setup with a wrong code
+    still gets 401 `SETUP_CODE_INVALID`.
+  - Regression: pytest 208 + 1 skip (no knxd), vitest 262, default Playwright 35 + 1 skip; eslint and tsc
+    are clean.
+  - `devices.spec` has 2 failures. They are identical with the unmodified UI, so they predate this change
+    and are test-only:
+    - line 64: `{ name: "On" }` also matches the commissioning button;
+    - line 155: a non-waiting `isVisible()` races the building panel load.

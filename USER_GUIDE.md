@@ -226,7 +226,10 @@ only on your own devices.
 never says whether the username or the password was wrong; that keeps strangers from guessing accounts.
 
 **Guests.** Choose **Explore as guest** to try the simulation. Guests cannot see or control anything in your building.
-A small banner reminds you that you are a guest, and **Sign in** is always one click away.
+A small banner reminds you that you are a guest, and **Sign in** is always one click away. The choice is also offered on
+the first-start page, so the camera and gestures (Gesture tab → **Enable camera**) work without the setup code; the
+code is only needed to create the owner account. The browser still asks for camera permission, and needs HTTPS or
+`localhost`.
 
 **Roles.** Each account has one role. The hub checks every action, whatever the screen shows.
 

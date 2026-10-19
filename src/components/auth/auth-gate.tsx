@@ -62,7 +62,9 @@ function FullPage({ children }: { children: ReactNode }) {
 
 /**
  * Appliance: the hub's private data needs an account, so the app opens with owner setup (first run) or sign-in.
- * Visitors may explore the simulation as guests instead; that choice is remembered and never nagged about.
+ * Visitors may explore the simulation as guests instead — also before the owner account exists, so browser-only
+ * features such as the camera and gestures never need the setup code. That choice is remembered and never nagged
+ * about. The setup code is still required to create the owner account (POST /auth/setup).
  * Remote web app: guests (simulation) by default; signing in to a hub is offered from the header.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -83,10 +85,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </FullPage>
     );
   }
-  if (status === "setup") {
+  if (status === "setup" && !guest) {
     return (
       <FullPage>
-        <AuthPanel initial="setup" allowGuest={false} />
+        <AuthPanel initial="setup" allowGuest onGuest={continueAsGuest} />
       </FullPage>
     );
   }

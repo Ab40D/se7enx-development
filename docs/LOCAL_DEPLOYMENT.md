@@ -46,7 +46,9 @@ pairing is disabled. In **Settings → Users and access**, the owner and adminis
 * choose whether people may register themselves (off by default).
 
 Visitors who only want to try SE7ENX can choose **Explore as guest**. They get the simulation and
-cannot see or control your building.
+cannot see or control your building. The guest choice is also on the first-visit page, so the camera
+and gestures never need the setup code; that code only creates the owner account. The camera itself
+still needs the browser's permission and HTTPS or `localhost` (§6).
 
 **Forgot a password?** An administrator can issue a one-time reset code in **Settings**. If nobody can
 sign in, use the host console, which requires access to the machine:

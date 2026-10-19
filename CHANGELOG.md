@@ -35,6 +35,12 @@
 - Once accounts exist, pairing is disabled. SE7-04 (no roles) is mitigated; see `SECURITY_AUDIT.md`.
 
 ### Fixed
+- **The camera no longer needs the setup code (appliance).** Until the owner account existed, the
+  first-run page showed only the setup-code form, so the Gesture tab and **Enable camera** could not be
+  reached without the console code. The first-run page now also offers **Explore as guest**, as the
+  sign-in page already did. Guests get the simulation only. The setup code is still required to create
+  the owner account (`POST /api/v1/auth/setup`, unchanged), and the browser's HTTPS and camera-permission
+  rules still apply. Test: `tests/e2e-appliance/camera-guest.spec.ts`.
 - **Dev stack showed the wrong address.** `bridge/tools/dev_stack.py` printed only the internal fake
   KNX interface (`127.0.0.1:<random UDP port>`), never the bridge URL. Entering that address in the
   app failed with "Cannot reach the SE7ENX Bridge". The dev stack now prints a banner once the
