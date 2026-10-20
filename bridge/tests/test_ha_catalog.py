@@ -475,3 +475,12 @@ def test_catalog_changes_stream_live_over_sse(tmp_path: Path, fake_ha: Any) -> N
         assert changed["reported"]["value"] == 19.5
     finally:
         live.close()
+
+
+def test_favorites_are_per_user_preferences(hub: Any) -> None:
+    _c, owner = hub
+    r = owner.patch("/auth/me", {"preferences": {"language": "fr", "favorites": ["ha:switch.fan", "dev:lamp-1"]}})
+    assert r.status_code == 200, r.text
+    assert owner.get("/auth/me").json()["preferences"]["favorites"] == ["ha:switch.fan", "dev:lamp-1"]
+    for bad in (["switch.fan"], ["ha:"], ["ha:x y"], [f"ha:{'a' * 300}"]):
+        assert owner.patch("/auth/me", {"preferences": {"favorites": bad}}).status_code == 422, bad

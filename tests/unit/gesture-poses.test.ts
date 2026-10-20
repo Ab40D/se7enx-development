@@ -200,6 +200,9 @@ describe("gesture dispatch", () => {
     state: { reported: {}, reportedAt: null, source: null, requested: null, requestedAt: null, pending: false },
     config: {},
     credentialsStored: false,
+    constraints: {},
+    meta: {},
+    sensitiveCommands: [],
     diagnostics: {},
   });
 

@@ -46,6 +46,9 @@ function device(over: Partial<HubDevice> = {}, reported: Record<string, unknown>
     state: { reported, reportedAt: "2026-10-17T10:00:00Z", source: "status", requested: null, requestedAt: null, pending: false },
     config: {},
     credentialsStored: false,
+    constraints: {},
+    meta: {},
+    sensitiveCommands: [],
     diagnostics: {},
     ...over,
   };

@@ -12,15 +12,77 @@ export const HUB_COMMANDS = [
   "set_brightness",
   "adjust_brightness",
   "dim",
+  "set_color_temp",
+  "set_color",
   "open",
   "close",
   "stop",
   "set_position",
+  "open_tilt",
+  "close_tilt",
+  "set_tilt",
+  "set_temperature",
+  "set_hvac_mode",
+  "set_preset",
+  "set_fan_speed",
+  "set_oscillation",
+  "set_humidity",
+  "set_mode",
+  "lock",
+  "unlock",
+  "open_latch",
+  "press",
+  "activate",
+  "trigger",
+  "media_play",
+  "media_pause",
+  "media_stop",
+  "media_next",
+  "media_previous",
+  "set_volume",
+  "set_mute",
+  "select_source",
+  "select_option",
+  "set_value",
+  "start",
+  "pause",
+  "return_home",
+  "alarm_arm",
+  "alarm_disarm",
 ] as const;
 export type HubCommand = (typeof HUB_COMMANDS)[number];
 
-export const DEVICE_TYPES = ["light", "switch", "outlet", "cover", "sensor"] as const;
+export const DEVICE_TYPES = [
+  "light",
+  "switch",
+  "outlet",
+  "cover",
+  "sensor",
+  "fan",
+  "climate",
+  "lock",
+  "media_player",
+  "scene",
+  "script",
+  "automation",
+  "button",
+  "number",
+  "select",
+  "vacuum",
+  "lawn_mower",
+  "valve",
+  "alarm",
+  "water_heater",
+  "humidifier",
+  "siren",
+  "camera",
+  "update",
+  "generic",
+] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
+
+/** Tolerant: a type this UI does not know yet (newer hub) is shown as a generic entity, never a parse failure. */
+export const DeviceTypeSchema = z.string().transform((t): DeviceType => ((DEVICE_TYPES as readonly string[]).includes(t) ? (t as DeviceType) : "generic"));
 
 export const INTEGRATIONS = ["simulated", "shelly", "homeassistant", "knx"] as const;
 export type Integration = (typeof INTEGRATIONS)[number];
@@ -30,7 +92,7 @@ export const HubErrorInfoSchema = z.object({ code: z.string(), message: z.string
 export const HubDeviceSchema = z.object({
   id: z.string(),
   name: z.string(),
-  type: z.enum(DEVICE_TYPES),
+  type: DeviceTypeSchema,
   integration: z.enum(INTEGRATIONS),
   simulated: z.boolean(),
   model: z.string().nullable().optional(),
@@ -56,6 +118,12 @@ export const HubDeviceSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   credentialsStored: z.boolean(),
   diagnostics: z.record(z.string(), z.unknown()),
+  /** Ranges and option lists of the real device (hub >= 2.1). */
+  constraints: z.record(z.string(), z.unknown()).default({}),
+  /** Integration metadata, e.g. HA domain, device class, area, floor, unit (hub >= 2.1). */
+  meta: z.record(z.string(), z.unknown()).default({}),
+  /** Commands the hub only runs with an explicit confirmation (hub >= 2.1). */
+  sensitiveCommands: z.array(z.string()).default([]),
 });
 export type HubDevice = z.infer<typeof HubDeviceSchema>;
 
@@ -103,7 +171,7 @@ export const ShellyIdentitySchema = z.object({
       component: z.enum(["switch", "light", "cover"]),
       channel: z.number().int(),
       capabilities: z.array(z.string()),
-      suggestedType: z.enum(DEVICE_TYPES),
+      suggestedType: DeviceTypeSchema,
       state: z.record(z.string(), z.unknown()),
     }),
   ),
@@ -124,7 +192,7 @@ export const HaEntitiesSchema = z.object({
       name: z.string(),
       domain: z.string(),
       state: z.string().nullable().optional(),
-      suggestedType: z.enum(DEVICE_TYPES),
+      suggestedType: DeviceTypeSchema,
       capabilities: z.array(z.string()),
       added: z.boolean(),
     }),
@@ -134,12 +202,110 @@ export type HaEntity = z.infer<typeof HaEntitiesSchema>["entities"][number];
 
 export const HaTestSchema = z.object({ ok: z.boolean(), version: z.string().nullable().optional(), locationName: z.string().nullable().optional() });
 
+// ---------------------------------------------------------------- Home Assistant catalog (hub >= 2.1)
+
+const RefSchema = z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).passthrough();
+
+export const HaCatalogEntitySchema = z
+  .object({
+    entityId: z.string(),
+    name: z.string(),
+    domain: z.string(),
+    deviceClass: z.string().nullable().optional(),
+    type: DeviceTypeSchema,
+    types: z.array(DeviceTypeSchema).default([]),
+    known: z.boolean().default(true),
+    state: z.string().nullable().optional(),
+    reported: z.record(z.string(), z.unknown()).default({}),
+    capabilities: z.array(z.string()).default([]),
+    commands: z.array(z.string()).default([]),
+    constraints: z.record(z.string(), z.unknown()).default({}),
+    sensitiveCommands: z.array(z.string()).default([]),
+    unit: z.string().nullable().optional(),
+    availability: z.string(),
+    attributes: z.record(z.string(), z.unknown()).default({}),
+    area: RefSchema.nullable().optional(),
+    floor: RefSchema.extend({ level: z.number().nullable().optional() }).nullable().optional(),
+    device: z
+      .object({ id: z.string().nullable().optional(), name: z.string().nullable().optional(), manufacturer: z.string().nullable().optional(), model: z.string().nullable().optional() })
+      .passthrough()
+      .nullable()
+      .optional(),
+    integration: z.string().nullable().optional(),
+    registryId: z.string().nullable().optional(),
+    entityCategory: z.string().nullable().optional(),
+    hiddenInHa: z.boolean().default(false),
+    disabledInHa: z.boolean().default(false),
+    icon: z.string().nullable().optional(),
+    lastChanged: z.string().nullable().optional(),
+    lastUpdated: z.string().nullable().optional(),
+    adopted: z.array(z.string()).default([]),
+  })
+  .passthrough();
+export type HaCatalogEntity = z.infer<typeof HaCatalogEntitySchema>;
+
+export const HaCatalogSchema = z.object({
+  connected: z.boolean(),
+  revision: z.number(),
+  total: z.number(),
+  truncated: z.boolean(),
+  entities: z.array(HaCatalogEntitySchema),
+  areas: z.array(z.object({ id: z.string(), name: z.string(), floorId: z.string().nullable().optional() })),
+  floors: z.array(z.object({ id: z.string(), name: z.string(), level: z.number().nullable().optional() })),
+  registries: z.record(z.string(), z.string()),
+  matching: z.number().optional(),
+  countsByDomain: z.record(z.string(), z.number()).optional(),
+});
+export type HaCatalog = z.infer<typeof HaCatalogSchema>;
+
+export const HaDiagnosticsSchema = z
+  .object({
+    state: z.string(),
+    detail: z.string(),
+    haVersion: z.string().nullable().optional(),
+    locationName: z.string().nullable().optional(),
+    connectedSince: z.string().nullable().optional(),
+    eventsReceived: z.number().optional(),
+    lastEventAt: z.string().nullable().optional(),
+    entities: z
+      .object({
+        total: z.number(),
+        withState: z.number(),
+        unavailable: z.number(),
+        disabled: z.number(),
+        byDomain: z.record(z.string(), z.number()),
+        genericDomains: z.array(z.string()),
+      })
+      .passthrough(),
+    registries: z.record(z.string(), z.string()),
+    subscriptions: z.record(z.string(), z.string()),
+    added: z.number(),
+    addedMissing: z.array(z.string()),
+    issues: z.array(z.object({ code: z.string(), message: z.string() })),
+  })
+  .passthrough();
+export type HaDiagnostics = z.infer<typeof HaDiagnosticsSchema>;
+
+export const HaAdoptResponseSchema = z.object({
+  added: z.array(HubDeviceSchema),
+  skipped: z.array(z.object({ entityId: z.string(), error: z.string() })),
+});
+export type HaAdoptResponse = z.infer<typeof HaAdoptResponseSchema>;
+
+export const CatalogChangedSchema = z.object({
+  integration: z.string(),
+  changed: z.array(HaCatalogEntitySchema),
+  removed: z.array(z.string()),
+  resync: z.boolean(),
+});
+
 /** Hub events delivered on the existing SSE stream (GET /api/v1/events). */
 export const HubEventSchemas = [
   z.object({ type: z.literal("device.state"), data: HubDeviceSchema }),
   z.object({ type: z.literal("device.removed"), data: z.object({ id: z.string() }) }),
   z.object({ type: z.literal("integration.status"), data: IntegrationStatusSchema }),
   z.object({ type: z.literal("safety"), data: SafetySchema }),
+  z.object({ type: z.literal("catalog.changed"), data: CatalogChangedSchema }),
 ] as const;
 
 export interface AddDeviceBody {

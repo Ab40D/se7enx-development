@@ -2,15 +2,16 @@
 
 import { Dialog, Tabs as RTabs } from "radix-ui";
 import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, FieldHint, Input, Label, Switch } from "@/components/ui/primitives";
 import { describeError } from "@/lib/adapters/types";
-import type { DeviceType, HaConfig, HaEntity, ShellyIdentity } from "@/lib/hub/contract";
+import type { DeviceType, HaConfig, ShellyIdentity } from "@/lib/hub/contract";
 import { describeReported, slugifyId } from "@/lib/hub/format";
 import { hubClient, useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { HaExplorer } from "./ha-explorer";
 
 export type Flow = "shelly" | "homeassistant" | "knx" | "simulated";
 
@@ -191,14 +192,10 @@ function ShellyFlow({ onDone }: { onDone: () => void }) {
 
 function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
   const { t } = useT();
-  const add = useHub((s) => s.add);
-  const ids = useExistingIds();
   const [cfg, setCfg] = useState<HaConfig | null>(null);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [verifyTls, setVerifyTls] = useState(true);
-  const [entities, setEntities] = useState<HaEntity[]>([]);
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; hint?: string } | null>(null);
@@ -212,10 +209,6 @@ function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
         setCfg(c);
         if (c.config.url) setUrl(c.config.url);
         setVerifyTls(c.config.verifyTls);
-        if (c.status.state === "connected") {
-          const list = await hubClient().homeAssistantEntities();
-          if (alive) setEntities(list);
-        }
       })
       .catch((err) => {
         if (alive) setError(describeError(err));
@@ -239,14 +232,6 @@ function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
   }
 
   const connected = cfg?.status.state === "connected";
-  const shown = useMemo(() => {
-    const f = filter.trim().toLowerCase();
-    // lights first (the Smart Light Experience targets lights), then everything else
-    return entities
-      .filter((e) => !f || e.entityId.includes(f) || e.name.toLowerCase().includes(f))
-      .sort((a, b) => Number(b.domain === "light") - Number(a.domain === "light"))
-      .slice(0, 200);
-  }, [entities, filter]);
 
   return (
     <div className="space-y-3">
@@ -304,7 +289,7 @@ function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
                     const c = await hubClient().homeAssistant();
                     setCfg(c);
                     if (c.status.state === "connected") {
-                      setEntities(await hubClient().homeAssistantEntities());
+                      await useHub.getState().loadCatalog();
                       setNote(t("hub.add.ha.connected"));
                       return;
                     }
@@ -322,42 +307,7 @@ function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
       <ErrorLine error={error} />
       {connected ? (
         <div className="space-y-2">
-          <Input aria-label={t("hub.add.ha.filter")} placeholder={t("hub.add.ha.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <ul className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto pr-1">
-            {shown.map((e) => (
-              <li key={e.entityId} className="flex items-center justify-between gap-2 rounded-lg border border-ink-700 px-2 py-1.5 text-xs">
-                <span className="min-w-0">
-                  <span className="block truncate">
-                    <span className="text-ink-100" dir="auto">
-                      {e.name}
-                    </span>{" "}
-                    <span className="font-mono text-ink-400" dir="ltr">
-                      {e.entityId}
-                    </span>
-                    <span className="text-ink-400"> · {e.state}</span>
-                  </span>
-                  {e.capabilities.length ? (
-                    <span className="block truncate text-[11px] text-ink-400" data-testid="ha-entity-caps">
-                      {e.capabilities.map((cap) => capLabel(t, cap)).join(", ")}
-                    </span>
-                  ) : null}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy || e.added}
-                  onClick={() =>
-                    void run(async () => {
-                      await add({ device: { integration: "homeassistant", id: slugifyId(e.name, ids), name: e.name.slice(0, 64), type: e.suggestedType, entityId: e.entityId } });
-                      setEntities((list) => list.map((x) => (x.entityId === e.entityId ? { ...x, added: true } : x)));
-                    })
-                  }
-                >
-                  {e.added ? t("hub.add.ha.added") : t("hub.add.ha.add")}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <HaExplorer compact />
           <Button variant="ghost" size="sm" onClick={onDone}>
             {t("hub.add.ha.done")}
           </Button>
@@ -370,7 +320,10 @@ function HomeAssistantFlow({ onDone }: { onDone: () => void }) {
 /* ------------------------------------------------------------------ KNX */
 
 /** Separate group addresses per function (switching ≠ dimming); only these are ever written. */
-const KNX_FIELDS: Record<DeviceType, { key: string; label: MessageKey; hint: MessageKey; required?: boolean }[]> = {
+type KnxType = "light" | "switch" | "outlet" | "cover" | "sensor";
+const KNX_TYPES: KnxType[] = ["light", "switch", "outlet", "cover", "sensor"];
+
+const KNX_FIELDS: Record<KnxType, { key: string; label: MessageKey; hint: MessageKey; required?: boolean }[]> = {
   switch: [
     { key: "switch", label: "hub.add.knx.f.switch", hint: "hub.add.knx.h.example", required: true },
     { key: "switchStatus", label: "hub.add.knx.f.switchStatus", hint: "hub.add.knx.h.feedbackRecommended" },
@@ -404,7 +357,7 @@ function KnxFlow({ onDone }: { onDone: () => void }) {
   const add = useHub((s) => s.add);
   const ids = useExistingIds();
   const knx = useHub((s) => s.integrations.find((i) => i.name === "knx"));
-  const [type, setType] = useState<DeviceType>("light");
+  const [type, setType] = useState<KnxType>("light");
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -440,8 +393,8 @@ function KnxFlow({ onDone }: { onDone: () => void }) {
           <Input id="knx-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
         </Field>
         <Field id="knx-type" label={t("hub.add.type")}>
-          <select id="knx-type" className="h-10 w-full rounded-xl border border-ink-600 bg-ink-900 px-3 text-sm" value={type} onChange={(e) => setType(e.target.value as DeviceType)}>
-            {(["light", "switch", "outlet", "cover", "sensor"] as DeviceType[]).map((dt) => (
+          <select id="knx-type" className="h-10 w-full rounded-xl border border-ink-600 bg-ink-900 px-3 text-sm" value={type} onChange={(e) => setType(e.target.value as KnxType)}>
+            {KNX_TYPES.map((dt) => (
               <option key={dt} value={dt}>
                 {t(`hub.type.${dt}`)}
               </option>
@@ -481,8 +434,8 @@ function SimulatedFlow({ onDone }: { onDone: () => void }) {
           <Input id="sim-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
         </Field>
         <Field id="sim-type" label={t("hub.add.type")}>
-          <select id="sim-type" className="h-10 w-full rounded-xl border border-ink-600 bg-ink-900 px-3 text-sm" value={type} onChange={(e) => setType(e.target.value as DeviceType)}>
-            {(["light", "switch", "outlet", "cover", "sensor"] as DeviceType[]).map((dt) => (
+          <select id="sim-type" className="h-10 w-full rounded-xl border border-ink-600 bg-ink-900 px-3 text-sm" value={type} onChange={(e) => setType(e.target.value as KnxType)}>
+            {KNX_TYPES.map((dt) => (
               <option key={dt} value={dt}>
                 {t(`hub.type.${dt}`)}
               </option>

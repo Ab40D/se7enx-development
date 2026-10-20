@@ -18,6 +18,7 @@ export function CommitSlider({
   dir = "ltr",
   min = 0,
   max = 100,
+  step = 1,
   hideHeader = false,
 }: {
   id: string;
@@ -29,6 +30,7 @@ export function CommitSlider({
   dir?: "ltr" | "rtl";
   min?: number;
   max?: number;
+  step?: number;
   hideHeader?: boolean;
 }) {
   const [local, setLocal] = useState<number | null>(null);
@@ -49,7 +51,7 @@ export function CommitSlider({
         value={[shown]}
         min={min}
         max={max}
-        step={1}
+        step={step}
         dir={dir}
         disabled={disabled}
         onValueChange={(v) => v[0] !== undefined && setLocal(v[0])}

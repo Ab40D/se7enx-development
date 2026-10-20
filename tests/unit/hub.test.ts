@@ -21,6 +21,9 @@ const device = {
   state: { reported: { on: true, brightness: 40 }, reportedAt: "2026-10-17T10:00:00Z", source: "event", requested: null, requestedAt: null, pending: false },
   config: { entityId: "light.kitchen" },
   credentialsStored: false,
+  constraints: {},
+  meta: {},
+  sensitiveCommands: [],
   diagnostics: { entityId: "light.kitchen" },
   someFutureField: 1,
 };

@@ -14,7 +14,7 @@ import { BridgeClient, type EventStreamHandle } from "@/lib/bridge/client";
 import { clearBridgeSession, peekBridgeSession, saveBridgeSession } from "@/lib/connection/session";
 import { checkEndpointUrl } from "@/lib/net/endpoint";
 import type { CommandSource } from "@/lib/state/types";
-import type { AddDeviceBody, DevicePatchBody, HubCommand, HubDevice, HubOutcome, IntegrationStatus, Safety } from "./contract";
+import type { AddDeviceBody, DevicePatchBody, HaAdoptResponse, HaCatalog, HaCatalogEntity, HubCommand, HubDevice, HubOutcome, IntegrationStatus, Safety } from "./contract";
 
 export const APPLIANCE = process.env.NEXT_PUBLIC_SE7ENX_APPLIANCE === "true";
 
@@ -31,6 +31,32 @@ export interface CommandResultView {
   status?: number;
   at: number;
 }
+
+export interface CatalogState {
+  status: "idle" | "loading" | "ready" | "forbidden" | "unavailable" | "error";
+  entities: Record<string, HaCatalogEntity>;
+  areas: HaCatalog["areas"];
+  floors: HaCatalog["floors"];
+  registries: Record<string, string>;
+  connected: boolean;
+  total: number;
+  truncated: boolean;
+  error: string | null;
+  loadedAt: number | null;
+}
+
+const EMPTY_CATALOG: CatalogState = {
+  status: "idle",
+  entities: {},
+  areas: [],
+  floors: [],
+  registries: {},
+  connected: false,
+  total: 0,
+  truncated: false,
+  error: null,
+  loadedAt: null,
+};
 
 interface HubStore {
   status: HubStatus;
@@ -52,7 +78,13 @@ interface HubStore {
     command: HubCommand,
     params?: Record<string, unknown>,
     source?: CommandSource,
+    opts?: { confirmed?: boolean },
   ) => Promise<CommandResultView | null>;
+  /** Home Assistant entity catalog (every domain), kept live by catalog.changed events. */
+  catalog: CatalogState;
+  loadCatalog: () => Promise<void>;
+  syncCatalog: () => Promise<void>;
+  adoptEntities: (entityIds: string[], roomId?: string) => Promise<HaAdoptResponse>;
   /** Re-reads the device's real state (used before answering "is the light on?"). Null on failure. */
   refresh: (id: string) => Promise<HubDevice | null>;
   patch: (id: string, patch: DevicePatchBody) => Promise<void>;
@@ -64,6 +96,7 @@ interface HubStore {
 
 let client: BridgeClient | null = null;
 let stream: EventStreamHandle | null = null;
+let catalogReload: ReturnType<typeof setTimeout> | null = null;
 let rid = 0;
 let onAuthLost: (() => void) | null = null;
 
@@ -158,6 +191,22 @@ export const useHub = create<HubStore>((set, get) => ({
         else if (ev.type === "integration.status")
           set((s) => ({ integrations: [...s.integrations.filter((i) => i.name !== ev.data.name), ev.data].sort((a, b) => a.name.localeCompare(b.name)) }));
         else if (ev.type === "safety") set({ safety: ev.data });
+        else if (ev.type === "catalog.changed" && ev.data.integration === "homeassistant") {
+          const cat = get().catalog;
+          if (cat.status !== "ready" && cat.status !== "loading") return;
+          if (ev.data.resync) {
+            // the hub asks for a reload (reconnect, many changes, registry update): coalesce bursts
+            if (catalogReload) clearTimeout(catalogReload);
+            catalogReload = setTimeout(() => void get().loadCatalog(), 400);
+            return;
+          }
+          set((s) => {
+            const entities = { ...s.catalog.entities };
+            for (const e of ev.data.changed) entities[e.entityId] = e;
+            for (const id of ev.data.removed) delete entities[id];
+            return { catalog: { ...s.catalog, entities, total: Object.keys(entities).length } };
+          });
+        }
       },
       onAuthError: () => {
         clearBridgeSession();
@@ -181,15 +230,15 @@ export const useHub = create<HubStore>((set, get) => ({
     stream?.close();
     stream = null;
     client = null;
-    set({ status: "idle", devices: {}, order: [], integrations: [] });
+    set({ status: "idle", devices: {}, order: [], integrations: [], catalog: EMPTY_CATALOG });
   },
 
-  command: async (id, command, params = {}, source = "manual") => {
+  command: async (id, command, params = {}, source = "manual", opts = {}) => {
     if (get().busy[id]) return null;
     set((s) => ({ busy: { ...s.busy, [id]: true } }));
     let result: CommandResultView;
     try {
-      const res = await hubClient().deviceCommand(id, command, params, `ui-${Date.now().toString(36)}-${++rid}`, source);
+      const res = await hubClient().deviceCommand(id, command, params, `ui-${Date.now().toString(36)}-${++rid}`, source, !!opts.confirmed);
       result = { ok: true, outcome: res.outcome, text: res.detail, at: Date.now() };
       set((s) => ({ ...upsert(s, res.device), results: { ...s.results, [id]: result } }));
     } catch (err) {
@@ -235,6 +284,58 @@ export const useHub = create<HubStore>((set, get) => ({
   setSafety: async (active) => {
     const safety = await hubClient().setSafety(active);
     set({ safety });
+  },
+
+  catalog: EMPTY_CATALOG,
+
+  loadCatalog: async () => {
+    set((s) => ({ catalog: { ...s.catalog, status: s.catalog.status === "ready" ? "ready" : "loading", error: null } }));
+    try {
+      const cat = await hubClient().haCatalog();
+      set({
+        catalog: {
+          status: "ready",
+          entities: Object.fromEntries(cat.entities.map((e) => [e.entityId, e])),
+          areas: cat.areas,
+          floors: cat.floors,
+          registries: cat.registries,
+          connected: cat.connected,
+          total: cat.total,
+          truncated: cat.truncated,
+          error: null,
+          loadedAt: Date.now(),
+        },
+      });
+    } catch (err) {
+      const status = err instanceof AdapterError ? err.status : undefined;
+      set((s) => ({
+        catalog: {
+          ...s.catalog,
+          status: status === 403 ? "forbidden" : status === 404 ? "unavailable" : "error",
+          error: describeError(err).message,
+        },
+      }));
+    }
+  },
+
+  syncCatalog: async () => {
+    await hubClient().haSync();
+    await get().loadCatalog();
+  },
+
+  adoptEntities: async (entityIds, roomId) => {
+    const res = await hubClient().haAdopt(entityIds, roomId);
+    set((s) => {
+      let next = s;
+      for (const d of res.added) next = { ...next, ...upsert(next, d) };
+      const entities = { ...s.catalog.entities };
+      for (const d of res.added) {
+        const eid = typeof d.config.entityId === "string" ? d.config.entityId : null;
+        if (eid && entities[eid]) entities[eid] = { ...entities[eid], adopted: [...entities[eid].adopted, d.id] };
+      }
+      return { devices: next.devices, order: next.order, catalog: { ...s.catalog, entities } };
+    });
+    return res;
   },
 
   refreshIntegrations: async () => {

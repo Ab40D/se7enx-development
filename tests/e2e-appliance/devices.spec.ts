@@ -58,10 +58,10 @@ test("appliance: owner setup, control simulated devices, add/remove, hub emergen
   await expect(page.getByRole("list", { name: "Integrations" })).toContainText("Shelly");
 
   // known starting point: earlier sessions may have left the light on (then "On" is truthfully "already", nothing sent)
-  await light.getByRole("button", { name: "Off" }).click();
+  await light.getByRole("button", { name: "Off", exact: true }).click();
   await expect(light).toContainText("Reported: Off");
   await page.waitForTimeout(400); // hub per-device minimum interval
-  await light.getByRole("button", { name: "On" }).click();
+  await light.getByRole("button", { name: "On", exact: true }).click(); // exact: "Commission" contains "on"
   await expect(light.getByRole("status")).toContainText("Simulated (no hardware)");
   await expect(light).toContainText("Reported: On");
 
@@ -73,8 +73,9 @@ test("appliance: owner setup, control simulated devices, add/remove, hub emergen
   // add a simulated device through the dialog
   await page.getByRole("button", { name: "Add device" }).click();
   await page.getByRole("tab", { name: "Simulated" }).click();
-  await page.getByLabel("Name").fill("E2E fan (simulated)");
-  await page.getByLabel("Device type").selectOption("switch");
+  // scoped to the dialog: the Devices tab may also show the HA explorer search ("Search name, …")
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("E2E fan (simulated)");
+  await page.getByRole("dialog").getByLabel("Device type").selectOption("switch");
   await page.getByRole("button", { name: "Add simulated device" }).click();
   const fan = page.getByTestId("device-e2e-fan-simulated");
   await expect(fan).toBeVisible();
@@ -151,6 +152,8 @@ test("appliance: building from a template, device placement, user with a one-tim
   await page.getByRole("tab", { name: /Building/ }).click();
   const panel = page.getByTestId("building-panel");
   await expect(panel).toBeVisible();
+  // wait until the building model has loaded (empty state or existing rooms) before deciding
+  await expect(page.getByTestId("building-empty").or(panel.getByText("Living room", { exact: true }).first())).toBeVisible();
   if (await page.getByTestId("building-empty").isVisible()) await page.getByTestId("template-apartment").click();
   await expect(panel.getByText("Living room", { exact: true }).first()).toBeVisible();
   const livingId = await panel.locator('[data-testid^="room-"]', { hasText: "Living room" }).first().getAttribute("data-testid");

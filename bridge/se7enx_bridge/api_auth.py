@@ -101,6 +101,10 @@ class Preferences(ApiModel):
     dismissed: list[Annotated[str, Field(max_length=40, pattern=r"^[a-z0-9._-]+$")]] = Field(
         default_factory=list, max_length=50
     )
+    # Favorite entities/devices: "ha:<entity_id>" or "dev:<device_id>" (per user, no secrets).
+    favorites: list[Annotated[str, Field(max_length=300, pattern=r"^(ha|dev):[A-Za-z0-9_.:-]{1,290}$")]] = Field(
+        default_factory=list, max_length=500
+    )
 
 
 class ProfilePatch(ApiModel):

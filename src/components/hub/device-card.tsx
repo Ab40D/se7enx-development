@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardCheck, Lightbulb, Minus, Plus, Power, ShieldAlert, Square, Trash2 } from "lucide-react";
+import { ClipboardCheck, Lightbulb, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { CommissioningDialog, VerificationBadge } from "@/components/hub/commissioning";
 import { Button } from "@/components/ui/button";
-import { CommitSlider } from "@/components/ui/commit-slider";
+import { EntityControls } from "./entity-controls";
 import { Badge, Callout, Checkbox } from "@/components/ui/primitives";
-import type { HubCommand, HubDevice } from "@/lib/hub/contract";
+import type { HubDevice } from "@/lib/hub/contract";
 import { errorCategory } from "@/lib/experience/errors";
 import { describeReported, describeRequested, relativeTime } from "@/lib/hub/format";
 import { useCommissioning } from "@/lib/hub/commissioning-store";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const CONNECTION_TONE = { online: "ok", offline: "danger", unauthorized: "danger", unavailable: "warn", error: "danger", unknown: "neutral" } as const;
 
 export function DeviceCard({ device, now }: { device: HubDevice; now: number }) {
-  const { t, locale, pct, dir } = useT();
+  const { t, locale } = useT();
   const command = useHub((s) => s.command);
   const patch = useHub((s) => s.patch);
   const remove = useHub((s) => s.remove);
@@ -30,13 +30,11 @@ export function DeviceCard({ device, now }: { device: HubDevice; now: number }) 
   const [commissioning, setCommissioning] = useState(false);
   const level = useCommissioning((s) => s.levels[device.id]?.level);
 
-  const has = (c: HubCommand) => device.commands.includes(c);
   const rep = device.state.reported;
-  const reported = describeReported(device.type, rep, locale);
+  const reported = describeReported(device.type, rep, locale, typeof device.meta.unit === "string" ? device.meta.unit : null);
   const requested = describeRequested(device.state.requested, locale);
   const real = !device.simulated;
   const controlsDisabled = busy || !device.controlAllowed;
-  const send = (c: HubCommand, params?: Record<string, unknown>) => void command(device.id, c, params);
   const readOnly = device.commands.length === 0;
 
   async function guarded(fn: () => Promise<void>) {
@@ -86,7 +84,7 @@ export function DeviceCard({ device, now }: { device: HubDevice; now: number }) 
       </div>
 
       {readOnly ? (
-        <p className="mt-3 text-xs text-ink-400">{t("hub.card.readOnly")}</p>
+        <p className="mt-3 text-xs text-ink-400">{t(device.type === "sensor" ? "hub.card.readOnly" : "hub.card.readOnlyEntity")}</p>
       ) : real && !device.controlEnabled ? (
         <div className="mt-3 space-y-2">
           {!confirming ? (
@@ -115,71 +113,17 @@ export function DeviceCard({ device, now }: { device: HubDevice; now: number }) 
       ) : (
         <div className="mt-3 space-y-3">
           {safety.active && real ? <p className="text-xs text-danger">{t("hub.card.hubStopped")}</p> : null}
-          {has("turn_on") || has("open") ? (
-            <div className="flex flex-wrap gap-2">
-              {has("turn_on") ? (
-                <Button variant="on" size="sm" disabled={controlsDisabled} onClick={() => send("turn_on")}>
-                  <Power className="h-3.5 w-3.5" aria-hidden /> {t("hub.card.on")}
-                </Button>
-              ) : null}
-              {has("turn_off") ? (
-                <Button variant="off" size="sm" disabled={controlsDisabled} onClick={() => send("turn_off")}>
-                  {t("hub.card.off")}
-                </Button>
-              ) : null}
-              {has("open") ? (
-                <Button variant="secondary" size="sm" disabled={controlsDisabled} onClick={() => send("open")}>
-                  <ArrowUp className="h-3.5 w-3.5" aria-hidden /> {t("hub.card.open")}
-                </Button>
-              ) : null}
-              {has("stop") ? (
-                <Button variant="secondary" size="sm" disabled={controlsDisabled} onClick={() => send("stop")}>
-                  <Square className="h-3.5 w-3.5" aria-hidden /> {t("hub.card.stop")}
-                </Button>
-              ) : null}
-              {has("close") ? (
-                <Button variant="secondary" size="sm" disabled={controlsDisabled} onClick={() => send("close")}>
-                  <ArrowDown className="h-3.5 w-3.5" aria-hidden /> {t("hub.card.close")}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          {has("set_brightness") ? (
-            <CommitSlider
-              id={`b-${device.id}`}
-              label={t("hub.card.brightness")}
-              value={typeof rep.brightness === "number" ? rep.brightness : 0}
-              disabled={controlsDisabled}
-              dir={dir}
-              onCommit={(v) => send("set_brightness", { brightness: v })}
-              format={pct}
-            />
-          ) : null}
-          {has("dim") ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink-300">{t("hub.card.relativeDim")}</span>
-              <Button variant="ghost" size="sm" disabled={controlsDisabled} onClick={() => send("dim", { direction: "down" })} aria-label={t("hub.card.dimDown")}>
-                <Minus className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-              <Button variant="ghost" size="sm" disabled={controlsDisabled} onClick={() => send("dim", { direction: "stop" })}>
-                {t("hub.card.stop")}
-              </Button>
-              <Button variant="ghost" size="sm" disabled={controlsDisabled} onClick={() => send("dim", { direction: "up" })} aria-label={t("hub.card.dimUp")}>
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-            </div>
-          ) : null}
-          {has("set_position") ? (
-            <CommitSlider
-              id={`p-${device.id}`}
-              label={t("hub.card.position")}
-              value={typeof rep.position === "number" ? rep.position : 0}
-              disabled={controlsDisabled}
-              dir={dir}
-              onCommit={(v) => send("set_position", { position: v })}
-              format={pct}
-            />
-          ) : null}
+          <EntityControls
+            idBase={device.id}
+            name={device.name}
+            commands={device.commands}
+            constraints={device.constraints}
+            reported={rep}
+            sensitive={device.sensitiveCommands}
+            unit={typeof device.meta.unit === "string" ? device.meta.unit : null}
+            disabled={controlsDisabled}
+            onCommand={(c, params, opts) => void command(device.id, c, params, "manual", opts)}
+          />
         </div>
       )}
 

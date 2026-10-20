@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Download, OctagonX, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { Boxes, Download, Home, OctagonX, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader } from "@/components/ui/primitives";
@@ -8,7 +8,7 @@ import { describeError } from "@/lib/adapters/types";
 import { useNow } from "@/lib/device";
 import type { IntegrationStatus } from "@/lib/hub/contract";
 import { relativeTime } from "@/lib/hub/format";
-import { useAuth } from "@/lib/core/auth-store";
+import { useAuth, useCan } from "@/lib/core/auth-store";
 import { useCommissioning } from "@/lib/hub/commissioning-store";
 import { APPLIANCE, hubClient, useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
@@ -16,6 +16,7 @@ import { useUi } from "@/lib/state/ui-store";
 import { AddDeviceDialog } from "./add-device-dialog";
 import { KnxChainCard } from "./commissioning";
 import { DeviceCard } from "./device-card";
+import { HaExplorer } from "./ha-explorer";
 
 const STATE_TONE: Record<string, "ok" | "warn" | "danger" | "neutral"> = {
   connected: "ok",
@@ -82,6 +83,8 @@ function IntegrationChip({ i, now }: { i: IntegrationStatus; now: number }) {
 
 export function DevicesPanel() {
   const { status, error, order, devices, integrations, persistent, safety, connect, setSafety } = useHub();
+  const canViewIntegrations = useCan("integration.view");
+  const showExplorer = canViewIntegrations && integrations.some((i) => i.name === "homeassistant" && i.state !== "not_configured");
   const { t } = useT();
   const now = useNow(5000);
   const [adding, setAdding] = useState(false);
@@ -184,6 +187,14 @@ export function DevicesPanel() {
       ) : (
         <div className="grid gap-3">{list.map((d) => (d ? <DeviceCard key={d.id} device={d} now={now} /> : null))}</div>
       )}
+      {showExplorer ? (
+        <Card>
+          <CardHeader title={t("ha.explorer.title")} subtitle={t("ha.explorer.subtitle")} icon={<Home className="h-4 w-4" />} />
+          <div className="p-4 pt-0">
+            <HaExplorer />
+          </div>
+        </Card>
+      ) : null}
       {integrations.some((i) => i.name === "knx") ? <KnxChainCard /> : null}
       <AddDeviceDialog open={adding} onOpenChange={setAdding} />
     </div>

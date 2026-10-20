@@ -39,6 +39,12 @@ import {
   type KnxUsbReport,
   type Safety,
   type ShellyIdentity,
+  HaAdoptResponseSchema,
+  HaCatalogSchema,
+  HaDiagnosticsSchema,
+  type HaAdoptResponse,
+  type HaCatalog,
+  type HaDiagnostics,
 } from "@/lib/hub/contract";
 import { z } from "zod";
 import {
@@ -334,8 +340,10 @@ export class BridgeClient {
     params: Record<string, unknown>,
     requestId: string,
     source: CommandSource = "manual",
+    confirmed = false,
   ): Promise<HubCommandResponse> {
-    return this.request("POST", `/devices/${encodeURIComponent(id)}/commands`, HubCommandResponseSchema, { command, params, requestId, source }, { timeoutMs: 16000 });
+    const body = { command, params, requestId, source, ...(confirmed ? { confirmed: true } : {}) };
+    return this.request("POST", `/devices/${encodeURIComponent(id)}/commands`, HubCommandResponseSchema, body, { timeoutMs: 16000 });
   }
 
   refreshDevice(id: string): Promise<HubDevice> {
@@ -371,6 +379,23 @@ export class BridgeClient {
 
   homeAssistantEntities(): Promise<HaEntity[]> {
     return this.request("GET", "/integrations/homeassistant/entities", HaEntitiesSchema).then((r) => r.entities);
+  }
+
+  /** Every entity HA exposes to the hub's token, normalized (hub >= 2.1, needs integration.view). */
+  haCatalog(): Promise<HaCatalog> {
+    return this.request("GET", "/integrations/homeassistant/catalog", HaCatalogSchema, undefined, { timeoutMs: 30000 });
+  }
+
+  haDiagnostics(): Promise<HaDiagnostics> {
+    return this.request("GET", "/integrations/homeassistant/diagnostics", HaDiagnosticsSchema);
+  }
+
+  haSync(): Promise<unknown> {
+    return this.request("POST", "/integrations/homeassistant/sync", null, {}, { timeoutMs: 30000 });
+  }
+
+  haAdopt(entityIds: string[], roomId?: string): Promise<HaAdoptResponse> {
+    return this.request("POST", "/integrations/homeassistant/adopt", HaAdoptResponseSchema, { entityIds, ...(roomId ? { roomId } : {}) }, { timeoutMs: 30000 });
   }
 
   // ---- KNX/IP interface configured on the hub (hub >= 1.2) ----

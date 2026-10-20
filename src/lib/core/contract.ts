@@ -13,6 +13,7 @@ export const PERMISSION_KEYS = [
   "building.edit",
   "device.view",
   "device.control",
+  "device.control_sensitive",
   "device.configure",
   "integration.view",
   "integration.configure",
@@ -68,6 +69,8 @@ export const PreferencesSchema = z
     reducedMotion: z.boolean(),
     homeView: z.string(),
     dismissed: z.array(z.string()),
+    /** "ha:<entity_id>" / "dev:<device_id>" */
+    favorites: z.array(z.string()),
   })
   .partial();
 export type Preferences = z.infer<typeof PreferencesSchema>;
