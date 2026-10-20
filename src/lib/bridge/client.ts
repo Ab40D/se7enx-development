@@ -45,6 +45,14 @@ import {
   type HaAdoptResponse,
   type HaCatalog,
   type HaDiagnostics,
+  MqttConfigSchema,
+  MqttDiscoveredSchema,
+  MqttInspectorSchema,
+  MqttTestSchema,
+  type MqttConfig,
+  type MqttConfigBody,
+  type MqttMessage,
+  type MqttProposal,
 } from "@/lib/hub/contract";
 import { z } from "zod";
 import {
@@ -392,6 +400,36 @@ export class BridgeClient {
 
   haSync(): Promise<unknown> {
     return this.request("POST", "/integrations/homeassistant/sync", null, {}, { timeoutMs: 30000 });
+  }
+
+  // ---- MQTT broker (hub >= 2.1) ----
+
+  mqtt(): Promise<MqttConfig> {
+    return this.request("GET", "/integrations/mqtt", MqttConfigSchema);
+  }
+
+  configureMqtt(body: MqttConfigBody): Promise<MqttConfig> {
+    return this.request("PUT", "/integrations/mqtt", MqttConfigSchema, body);
+  }
+
+  async removeMqtt(): Promise<void> {
+    await this.request("DELETE", "/integrations/mqtt", null);
+  }
+
+  testMqtt(body: MqttConfigBody): Promise<{ ok: boolean; detail: string }> {
+    return this.request("POST", "/integrations/mqtt/test", MqttTestSchema, body, { timeoutMs: 20000 });
+  }
+
+  mqttDiscovered(): Promise<MqttProposal[]> {
+    return this.request("GET", "/integrations/mqtt/discovered", MqttDiscoveredSchema).then((r) => r.proposals);
+  }
+
+  mqttAdopt(keys: string[]): Promise<HaAdoptResponse> {
+    return this.request("POST", "/integrations/mqtt/adopt", HaAdoptResponseSchema, { keys });
+  }
+
+  mqttInspector(): Promise<MqttMessage[]> {
+    return this.request("GET", "/integrations/mqtt/inspector", MqttInspectorSchema).then((r) => r.messages);
   }
 
   haAdopt(entityIds: string[], roomId?: string): Promise<HaAdoptResponse> {

@@ -259,11 +259,13 @@ def default_adapter_factories(
 ) -> dict[str, Callable[[AdapterCallbacks], DeviceAdapter]]:
     from .devices.adapters.homeassistant import HomeAssistantAdapter
     from .devices.adapters.knx import KnxDeviceAdapter
+    from .devices.adapters.mqtt import MqttAdapter
     from .devices.adapters.shelly import ShellyAdapter
 
     return {
         "shelly": lambda cb: ShellyAdapter(cb, settings, store),
         "homeassistant": lambda cb: HomeAssistantAdapter(cb, settings, store),
+        "mqtt": lambda cb: MqttAdapter(cb, settings, store),
         "knx": lambda cb: KnxDeviceAdapter(cb, knx, policy),  # reuses the single xknx connection
     }
 

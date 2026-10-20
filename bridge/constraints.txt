@@ -1,5 +1,6 @@
 # Exact runtime versions the SE7ENX hub was tested with (used by the appliance image).
 # Regenerate: python -m venv v && v/bin/pip install . && v/bin/pip freeze --exclude-editable
+aiomqtt==2.5.1
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
@@ -16,6 +17,7 @@ httpx2==2.13.1
 idna==3.20
 ifaddr==0.2.0
 opentelemetry-api==1.45.1
+paho-mqtt==2.1.0
 pycparser==3.11
 pydantic==2.14.1
 pydantic_core==2.50.1

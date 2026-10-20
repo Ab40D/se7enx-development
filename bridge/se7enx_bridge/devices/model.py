@@ -395,8 +395,118 @@ class KnxDevice(_DeviceBase):
         }
 
 
+_MQTT_TOPIC = re.compile(r"^[^\x00-\x1f\x7f+#]{1,256}$")
+
+
+def _mqtt_topic(value: str) -> str:
+    """A concrete topic (no wildcards): only these are ever published to or read as device state."""
+    v = value.strip()
+    if not _MQTT_TOPIC.match(v) or v.startswith("$"):
+        raise ValueError("must be an MQTT topic without wildcards (+, #), control characters or a leading $")
+    return v
+
+
+def mqtt_filter_valid(value: str) -> bool:
+    """A subscription filter: wildcards only as whole levels ('+'), '#' only last."""
+    if not value or len(value) > 256 or value.startswith("$") or _CONTROL_CHARS.search(value):
+        return False
+    levels = value.split("/")
+    for i, level in enumerate(levels):
+        if ("+" in level and level != "+") or ("#" in level and (level != "#" or i != len(levels) - 1)):
+            return False
+    return True
+
+
+MqttTopic = Annotated[str, Field(max_length=256), AfterValidator(_mqtt_topic)]
+Payload = Annotated[str, Field(max_length=64), AfterValidator(_clean_text)]
+JsonKey = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}(\.[A-Za-z0-9_-]{1,64}){0,3}$")]
+_MQTT_FIELDS_BY_TYPE: dict[str, set[str]] = {
+    "switch": {"command_topic", "state_topic", "state_json_key"},
+    "outlet": {"command_topic", "state_topic", "state_json_key"},
+    "light": {
+        "command_topic",
+        "state_topic",
+        "state_json_key",
+        "brightness_command_topic",
+        "brightness_state_topic",
+        "brightness_json_key",
+    },
+    "cover": {
+        "command_topic",
+        "state_topic",
+        "state_json_key",
+        "position_command_topic",
+        "position_state_topic",
+        "position_json_key",
+    },
+    "sensor": {"state_topic", "state_json_key"},
+}
+
+
+class MqttDevice(_DeviceBase):
+    """Explicit topic mapping. SE7ENX only ever publishes to this device's command topics."""
+
+    integration: Literal["mqtt"]
+    state_topic: MqttTopic | None = None
+    command_topic: MqttTopic | None = None  # absent: read-only
+    availability_topic: MqttTopic | None = None
+    # JSON state ({"state": "ON", "brightness": 254}); None = the payload itself is the value
+    state_json_key: JsonKey | None = None
+    # JSON commands as Zigbee2MQTT / HA "json schema" lights: {"state": "ON", "brightness": 128}
+    json_commands: bool = False
+    payload_on: Payload = "ON"
+    payload_off: Payload = "OFF"
+    payload_open: Payload = "OPEN"
+    payload_close: Payload = "CLOSE"
+    payload_stop: Payload | None = "STOP"
+    payload_available: Payload = "online"
+    payload_not_available: Payload = "offline"
+    brightness_command_topic: MqttTopic | None = None
+    brightness_state_topic: MqttTopic | None = None
+    brightness_json_key: JsonKey | None = None
+    brightness_scale: int = Field(default=255, ge=1, le=65535)  # device range 0..scale
+    position_command_topic: MqttTopic | None = None
+    position_state_topic: MqttTopic | None = None
+    position_json_key: JsonKey | None = None
+    binary: bool = False  # sensor: payload_on/payload_off are a binary state
+    unit: Annotated[str, AfterValidator(_clean_text)] | None = Field(default=None, max_length=12)
+    qos: int = Field(default=1, ge=0, le=1)
+    retain_commands: bool = False  # a retained command would fire again on every reconnect
+    discovery_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9_.:/-]+$")
+
+    @model_validator(mode="after")
+    def _mapping_matches_type(self) -> MqttDevice:
+        allowed = _MQTT_FIELDS_BY_TYPE.get(self.type)
+        if allowed is None:
+            raise ValueError(f"an MQTT device cannot be a {self.type} (switch, outlet, light, cover or sensor)")
+        topic_fields = set().union(*_MQTT_FIELDS_BY_TYPE.values())
+        stray = sorted(f for f in topic_fields - allowed if getattr(self, f) is not None)
+        if stray:
+            raise ValueError(f"{', '.join(stray)} cannot be used for an MQTT {self.type}")
+        if not (self.state_topic or self.command_topic):
+            raise ValueError("an MQTT device needs a state topic, a command topic or both")
+        if self.type == "sensor" and not self.state_topic:
+            raise ValueError("an MQTT sensor needs a state topic")
+        if self.json_commands and self.type not in ("light", "switch", "outlet"):
+            raise ValueError("JSON commands are supported for lights, switches and outlets")
+        commands = {t for t in (self.command_topic, self.brightness_command_topic, self.position_command_topic) if t}
+        if self.state_topic in commands and not self.json_commands:
+            raise ValueError("the state topic must differ from the command topics (state is never a command)")
+        return self
+
+    def publish_topics(self) -> set[str]:
+        return {t for t in (self.command_topic, self.brightness_command_topic, self.position_command_topic) if t}
+
+    def subscribe_topics(self) -> set[str]:
+        return {
+            t
+            for t in (self.state_topic, self.availability_topic, self.brightness_state_topic, self.position_state_topic)
+            if t
+        }
+
+
 DeviceConfig = Annotated[
-    SimulatedDevice | ShellyDevice | HomeAssistantDevice | KnxDevice,
+    SimulatedDevice | ShellyDevice | HomeAssistantDevice | KnxDevice | MqttDevice,
     Field(discriminator="integration"),
 ]
 

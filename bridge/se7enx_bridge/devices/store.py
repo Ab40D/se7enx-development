@@ -20,7 +20,7 @@ import os
 import shutil
 import stat
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, TypeAdapter, ValidationError
 
@@ -52,6 +52,23 @@ class KnxInterfaceSettings(ApiModel):
     route_back: bool = False
 
 
+class MqttSettings(ApiModel):
+    """MQTT broker (the password lives in secrets.json, never here)."""
+
+    host: str | None = Field(default=None, max_length=253)
+    port: int = Field(default=1883, ge=1, le=65535)
+    tls: bool = False
+    tls_insecure: bool = False  # accept any certificate: explicit operator choice for a LAN broker
+    username: str | None = Field(default=None, max_length=128)
+    client_id: str = Field(default="se7enx-hub", pattern=r"^[A-Za-z0-9_.:-]{1,64}$")
+    keepalive_s: int = Field(default=30, ge=5, le=600)
+    discovery: bool = True  # read Home Assistant MQTT discovery configs (proposals only)
+    discovery_prefix: str = Field(default="homeassistant", pattern=r"^[A-Za-z0-9_-]{1,64}(/[A-Za-z0-9_-]{1,64}){0,3}$")
+    base_topic: str = Field(default="se7enx", pattern=r"^[A-Za-z0-9_-]{1,64}(/[A-Za-z0-9_-]{1,64}){0,3}$")
+    # extra read-only subscriptions for the topic inspector (filters, e.g. "zigbee2mqtt/#")
+    inspector_filters: list[Annotated[str, Field(max_length=256)]] = Field(default_factory=list, max_length=10)
+
+
 class SecuritySettings(ApiModel):
     # Who may create an account: nobody (admins create users), invited people, or anyone who can reach the hub.
     registration: Literal["disabled", "invite", "open"] = "disabled"
@@ -62,9 +79,10 @@ EditableRole = Literal["admin", "engineer", "technician", "user"]
 
 class HubConfig(ApiModel):
     version: Literal[1, 2] = SCHEMA_VERSION
-    devices: list[DeviceConfig] = Field(default_factory=list, max_length=500)
+    devices: list[DeviceConfig] = Field(default_factory=list, max_length=2000)
     homeassistant: HomeAssistantSettings = Field(default_factory=HomeAssistantSettings)
     knx: KnxInterfaceSettings = Field(default_factory=KnxInterfaceSettings)
+    mqtt: MqttSettings = Field(default_factory=MqttSettings)
     building: BuildingModel = Field(default_factory=BuildingModel)
     # Permission overrides per role (the owner always has every permission). Empty = defaults.
     roles: dict[EditableRole, list[str]] = Field(default_factory=dict)
@@ -193,6 +211,16 @@ class ConfigStore:
         else:
             self._secrets.pop("homeassistant", None)
 
+    def mqtt_password(self) -> str | None:
+        value = self._secrets.get("mqtt", {}).get("password")
+        return value if isinstance(value, str) and value else None
+
+    def set_mqtt_password(self, password: str | None) -> None:
+        if password:
+            self._secrets["mqtt"] = {"password": password}
+        else:
+            self._secrets.pop("mqtt", None)
+
     def _drop_orphan_secrets(self) -> None:
         ids = {d.id for d in self.config.devices}
         devices = self._secrets.get("devices", {})
@@ -209,6 +237,7 @@ class ConfigStore:
             if dev["id"] in secret_ids:
                 dev["credentialsRequired"] = True
         data["homeassistant"]["tokenRequired"] = self.ha_token() is not None
+        data["mqtt"]["passwordRequired"] = self.mqtt_password() is not None
         data["exportedWithoutSecrets"] = True
         return data
 

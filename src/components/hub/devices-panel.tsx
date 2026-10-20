@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Download, Home, OctagonX, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { Boxes, Download, Home, OctagonX, Plus, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader } from "@/components/ui/primitives";
@@ -17,6 +17,7 @@ import { AddDeviceDialog } from "./add-device-dialog";
 import { KnxChainCard } from "./commissioning";
 import { DeviceCard } from "./device-card";
 import { HaExplorer } from "./ha-explorer";
+import { MqttInspector } from "./mqtt-flow";
 
 const STATE_TONE: Record<string, "ok" | "warn" | "danger" | "neutral"> = {
   connected: "ok",
@@ -29,7 +30,7 @@ const STATE_TONE: Record<string, "ok" | "warn" | "danger" | "neutral"> = {
 };
 
 const KNOWN_STATES = new Set(["connected", "connecting", "degraded", "disconnected", "auth_failed", "error", "not_configured"]);
-const INTEGRATIONS = new Set(["simulated", "shelly", "homeassistant", "knx"]);
+const INTEGRATIONS = new Set(["simulated", "shelly", "homeassistant", "knx", "mqtt"]);
 
 export function PairCard() {
   const { t } = useT();
@@ -192,6 +193,14 @@ export function DevicesPanel() {
           <CardHeader title={t("ha.explorer.title")} subtitle={t("ha.explorer.subtitle")} icon={<Home className="h-4 w-4" />} />
           <div className="p-4 pt-0">
             <HaExplorer />
+          </div>
+        </Card>
+      ) : null}
+      {canViewIntegrations && integrations.some((i) => i.name === "mqtt" && i.state !== "not_configured") ? (
+        <Card>
+          <CardHeader title={t("mqtt.inspectorTitle")} subtitle={t("mqtt.inspectorSubtitle")} icon={<Radio className="h-4 w-4" />} />
+          <div className="p-4 pt-0">
+            <MqttInspector />
           </div>
         </Card>
       ) : null}

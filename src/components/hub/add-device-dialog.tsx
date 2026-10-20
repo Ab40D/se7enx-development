@@ -12,8 +12,9 @@ import { hubClient, useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { HaExplorer } from "./ha-explorer";
+import { MqttFlow } from "./mqtt-flow";
 
-export type Flow = "shelly" | "homeassistant" | "knx" | "simulated";
+export type Flow = "shelly" | "homeassistant" | "knx" | "mqtt" | "simulated";
 
 const KNOWN_HA_STATES = new Set(["connected", "connecting", "degraded", "disconnected", "auth_failed", "error", "not_configured"]);
 const CAPABILITIES = new Set(["on_off", "brightness", "dim_relative", "open_close", "position", "stop", "power", "energy", "temperature", "humidity", "illuminance", "value", "binary"]);
@@ -466,7 +467,7 @@ export function AddDeviceDialog({ open, onOpenChange, initialFlow = "shelly" }: 
   const { t, dir } = useT();
   const [flow, setFlow] = useState<Flow>(initialFlow);
   const close = () => onOpenChange(false);
-  const tabs: Flow[] = ["shelly", "homeassistant", "knx", "simulated"];
+  const tabs: Flow[] = ["shelly", "homeassistant", "knx", "mqtt", "simulated"];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -501,6 +502,7 @@ export function AddDeviceDialog({ open, onOpenChange, initialFlow = "shelly" }: 
             <RTabs.Content value="shelly">{flow === "shelly" ? <ShellyFlow onDone={close} /> : null}</RTabs.Content>
             <RTabs.Content value="homeassistant">{flow === "homeassistant" ? <HomeAssistantFlow onDone={close} /> : null}</RTabs.Content>
             <RTabs.Content value="knx">{flow === "knx" ? <KnxFlow onDone={close} /> : null}</RTabs.Content>
+            <RTabs.Content value="mqtt">{flow === "mqtt" ? <MqttFlow onDone={close} /> : null}</RTabs.Content>
             <RTabs.Content value="simulated">{flow === "simulated" ? <SimulatedFlow onDone={close} /> : null}</RTabs.Content>
           </RTabs.Root>
         </Dialog.Content>

@@ -23,6 +23,7 @@ from .config import normalize_ha_url
 from .core.audit import AuditLog
 from .core.rbac import PERMISSIONS
 from .devices.adapters.homeassistant import HomeAssistantAdapter
+from .devices.adapters.mqtt import MqttAdapter
 from .devices.model import (
     DEVICE_ID_PATTERN,
     ENTITY_ID_PATTERN,
@@ -32,8 +33,10 @@ from .devices.model import (
     DeviceError,
     DevicePatch,
     HomeAssistantDevice,
+    MqttDevice,
 )
 from .devices.registry import DeviceRegistry
+from .devices.store import MqttSettings
 from .security import Session, SlidingWindowLimiter
 
 audit = logging.getLogger("se7enx.audit")
@@ -69,6 +72,30 @@ class ShellyIdentifyRequest(ApiModel):
 
 
 DeviceId = Path(pattern=DEVICE_ID_PATTERN, max_length=48)
+
+
+class MqttConfigRequest(ApiModel):
+    host: str = Field(min_length=1, max_length=253)
+    port: int = Field(default=1883, ge=1, le=65535)
+    tls: bool = False
+    tls_insecure: bool = False
+    username: str | None = Field(default=None, max_length=128)
+    password: str | None = Field(default=None, min_length=1, max_length=256)
+    clear_password: bool = False
+    client_id: str = Field(default="se7enx-hub", pattern=r"^[A-Za-z0-9_.:-]{1,64}$")
+    keepalive_s: int = Field(default=30, ge=5, le=600)
+    discovery: bool = True
+    discovery_prefix: str = Field(default="homeassistant", max_length=256)
+    base_topic: str = Field(default="se7enx", max_length=256)
+    inspector_filters: list[Annotated[str, Field(max_length=256)]] = Field(default_factory=list, max_length=10)
+
+    def settings(self) -> MqttSettings:
+        return MqttSettings.model_validate(self.model_dump(exclude={"password", "clear_password"}))
+
+
+class MqttAdoptRequest(ApiModel):
+    keys: list[Annotated[str, Field(max_length=300)]] = Field(min_length=1, max_length=200)
+    room_id: str | None = Field(default=None, pattern=r"^room-[0-9a-f]{8}$")
 
 
 class AdoptRequest(ApiModel):
@@ -399,6 +426,139 @@ def build_device_router(
             entities=[d["config"].get("entityId") for d in added][:50],
         )
         return {"added": added, "skipped": skipped}
+
+    # ------------------------------------------------------------------ MQTT
+
+    def mqtt_adapter() -> MqttAdapter:
+        adapter = registry.adapters.get("mqtt")
+        if not isinstance(adapter, MqttAdapter):
+            raise DeviceError("INTEGRATION_UNAVAILABLE", "The MQTT integration is not available.", status=404)
+        return adapter
+
+    @r.get("/integrations/mqtt")
+    async def mqtt_get(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        a = mqtt_adapter()
+        return {"status": a.status().to_dict(), "config": a.config_json()}
+
+    @r.put("/integrations/mqtt")
+    async def mqtt_put(
+        body: MqttConfigRequest, request: Request, session: Session = Depends(need["integration.configure"])
+    ) -> dict[str, Any]:
+        limit(config_limiter, session.id, "configuration changes")
+        a = mqtt_adapter()
+        await a.configure(body.settings(), body.password, body.clear_password)
+        ledger.record(
+            "integration.configured",
+            actor=auth.actor(session),
+            source="ui",
+            ip=client_ip(request),
+            target_type="integration",
+            target_id="mqtt",
+            details={
+                "host": body.host,
+                "port": body.port,
+                "tls": body.tls,
+                "passwordChanged": body.password is not None,
+            },
+        )
+        return {"status": a.status().to_dict(), "config": a.config_json()}
+
+    @r.delete("/integrations/mqtt", status_code=204)
+    async def mqtt_delete(request: Request, session: Session = Depends(need["integration.configure"])) -> Response:
+        limit(config_limiter, session.id, "configuration changes")
+        await mqtt_adapter().unconfigure()
+        ledger.record(
+            "integration.removed",
+            actor=auth.actor(session),
+            source="ui",
+            ip=client_ip(request),
+            target_type="integration",
+            target_id="mqtt",
+        )
+        return Response(status_code=204)
+
+    @r.post("/integrations/mqtt/test")
+    async def mqtt_test(
+        body: MqttConfigRequest, session: Session = Depends(need["integration.configure"])
+    ) -> dict[str, Any]:
+        limit(identify_limiter, session.id, "connection tests")
+        a = mqtt_adapter()
+        stored = a.store.mqtt_password() if body.username and not body.password else None
+        return await a.test(body.settings(), body.password or stored)
+
+    @r.get("/integrations/mqtt/discovered")
+    async def mqtt_discovered(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        return {"proposals": mqtt_adapter().discovered()}
+
+    @r.get("/integrations/mqtt/inspector")
+    async def mqtt_inspector(
+        _s: Session = Depends(need["integration.view"]),
+        limit_: Annotated[int, Query(alias="limit", ge=1, le=300)] = 100,
+    ) -> dict[str, Any]:
+        """Recent messages on subscribed topics; secret-looking fields are redacted."""
+        return {"messages": mqtt_adapter().inspector(limit_)}
+
+    @r.post("/integrations/mqtt/adopt")
+    async def mqtt_adopt(
+        body: MqttAdoptRequest, request: Request, session: Session = Depends(need["device.configure"])
+    ) -> dict[str, Any]:
+        """Add discovered MQTT entities as devices (validated like manual ones; control stays disabled)."""
+        limit(config_limiter, session.id, "configuration changes")
+        a = mqtt_adapter()
+        taken = {d.id for d in registry.store.config.devices}
+        devices: list[DeviceConfig] = []
+        skipped: list[dict[str, str]] = []
+        for key in dict.fromkeys(body.keys):
+            p = a.proposal(key)
+            if p is None:
+                skipped.append({"entityId": key, "error": "NOT_DISCOVERED"})
+                continue
+            if not p.get("supported"):
+                skipped.append({"entityId": key, "error": "UNSUPPORTED"})
+                continue
+            fields: dict[str, Any] = {
+                "integration": "mqtt",
+                "id": _unique_id(f"mqtt-{p.get('uniqueId') or key}", taken),
+                "name": (p.get("name") or key)[:64],
+                "type": p["suggestedType"],
+                "metadata": {"roomId": body.room_id} if body.room_id else {},
+                "state_topic": p.get("stateTopic"),
+                "command_topic": p.get("commandTopic") if p["suggestedType"] != "sensor" else None,
+                "availability_topic": p.get("availabilityTopic"),
+                "state_json_key": p.get("stateJsonKey"),
+                "json_commands": bool(p.get("jsonCommands")) and p["suggestedType"] in ("light", "switch"),
+                "payload_on": p.get("payloadOn") or "ON",
+                "payload_off": p.get("payloadOff") or "OFF",
+                "payload_available": p.get("payloadAvailable") or "online",
+                "payload_not_available": p.get("payloadNotAvailable") or "offline",
+                "binary": bool(p.get("binary")),
+                "unit": p.get("unit"),
+                "discovery_id": p.get("uniqueId"),
+            }
+            if p["suggestedType"] == "light":
+                if p.get("jsonCommands") and p.get("brightness"):
+                    fields["brightness_json_key"] = "brightness"
+                fields["brightness_command_topic"] = p.get("brightnessCommandTopic")
+                fields["brightness_state_topic"] = p.get("brightnessStateTopic")
+                fields["brightness_scale"] = p.get("brightnessScale") or 255
+            if p["suggestedType"] == "cover":
+                fields.update(
+                    payload_open=p.get("payloadOpen") or "OPEN",
+                    payload_close=p.get("payloadClose") or "CLOSE",
+                    payload_stop=p.get("payloadStop"),
+                    position_state_topic=p.get("positionStateTopic"),
+                    position_command_topic=p.get("positionCommandTopic"),
+                )
+            try:
+                device = MqttDevice.model_validate({k: v for k, v in fields.items() if v is not None})
+            except ValueError as err:
+                skipped.append({"entityId": key, "error": f"INVALID: {str(err)[:120]}"})
+                continue
+            taken.add(device.id)
+            devices.append(device)
+        added, failed = await registry.add_many(devices, session.client_name)
+        record(session, request, "device.added", None, integration="mqtt", count=len(added))
+        return {"added": added, "skipped": skipped + failed}
 
     @r.get("/integrations")
     async def integrations(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:

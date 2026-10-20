@@ -84,7 +84,7 @@ export type DeviceType = (typeof DEVICE_TYPES)[number];
 /** Tolerant: a type this UI does not know yet (newer hub) is shown as a generic entity, never a parse failure. */
 export const DeviceTypeSchema = z.string().transform((t): DeviceType => ((DEVICE_TYPES as readonly string[]).includes(t) ? (t as DeviceType) : "generic"));
 
-export const INTEGRATIONS = ["simulated", "shelly", "homeassistant", "knx"] as const;
+export const INTEGRATIONS = ["simulated", "shelly", "homeassistant", "knx", "mqtt"] as const;
 export type Integration = (typeof INTEGRATIONS)[number];
 
 export const HubErrorInfoSchema = z.object({ code: z.string(), message: z.string(), at: z.string().optional() });
@@ -291,6 +291,63 @@ export const HaAdoptResponseSchema = z.object({
   skipped: z.array(z.object({ entityId: z.string(), error: z.string() })),
 });
 export type HaAdoptResponse = z.infer<typeof HaAdoptResponseSchema>;
+
+// ---------------------------------------------------------------- MQTT (hub >= 2.1)
+
+export const MqttConfigSchema = z.object({
+  status: IntegrationStatusSchema,
+  config: z.object({
+    host: z.string().nullable(),
+    port: z.number(),
+    tls: z.boolean(),
+    tlsInsecure: z.boolean(),
+    username: z.string().nullable().optional(),
+    passwordStored: z.boolean(),
+    clientId: z.string(),
+    keepaliveS: z.number(),
+    discovery: z.boolean(),
+    discoveryPrefix: z.string(),
+    baseTopic: z.string(),
+    inspectorFilters: z.array(z.string()),
+    availabilityTopic: z.string(),
+  }),
+});
+export type MqttConfig = z.infer<typeof MqttConfigSchema>;
+
+export const MqttProposalSchema = z
+  .object({
+    key: z.string(),
+    component: z.string(),
+    name: z.string().nullable().optional(),
+    uniqueId: z.string().nullable().optional(),
+    stateTopic: z.string().nullable().optional(),
+    commandTopic: z.string().nullable().optional(),
+    suggestedType: z.string().nullable().optional(),
+    supported: z.boolean(),
+    reason: z.string().nullable().optional(),
+    added: z.boolean().default(false),
+    device: z.object({ name: z.string().nullable().optional(), manufacturer: z.string().nullable().optional(), model: z.string().nullable().optional() }).passthrough().nullable().optional(),
+  })
+  .passthrough();
+export type MqttProposal = z.infer<typeof MqttProposalSchema>;
+export const MqttDiscoveredSchema = z.object({ proposals: z.array(MqttProposalSchema) });
+export const MqttInspectorSchema = z.object({
+  messages: z.array(z.object({ at: z.string(), topic: z.string(), retained: z.boolean(), bytes: z.number(), kind: z.string(), payload: z.string() })),
+});
+export type MqttMessage = z.infer<typeof MqttInspectorSchema>["messages"][number];
+export const MqttTestSchema = z.object({ ok: z.boolean(), detail: z.string() });
+
+export interface MqttConfigBody {
+  host: string;
+  port: number;
+  tls: boolean;
+  tlsInsecure: boolean;
+  username?: string;
+  password?: string;
+  clientId: string;
+  discovery: boolean;
+  inspectorFilters: string[];
+}
 
 export const CatalogChangedSchema = z.object({
   integration: z.string(),

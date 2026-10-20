@@ -17,6 +17,7 @@ dependencies = [
   "websockets>=13",  # Home Assistant WebSocket client
   "argon2-cffi>=23.1,<26",  # Argon2id password hashing (OWASP-recommended), MIT
   "cryptography>=43",  # local HTTPS CA (SE7ENX_TLS=local-ca); also used by xknx for KNX Secure
+  "aiomqtt>=2.5,<3",  # MQTT integration (BSD-3; uses paho-mqtt under EPL-2.0/EDL-1.0)
 ]
 
 [project.optional-dependencies]
