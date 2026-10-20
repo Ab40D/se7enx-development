@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal, Protocol
 
-from ..model import Capability, CommandResult, ConnectionState, DeviceCommand, DeviceConfig
+from ..model import Capability, CommandResult, ConnectionState, DeviceCommand, DeviceConfig, expected_state
 
 IntegrationState = Literal[
     "not_configured", "connecting", "connected", "degraded", "disconnected", "auth_failed", "error"
@@ -15,7 +15,7 @@ IntegrationState = Literal[
 
 
 class AdapterCallbacks(Protocol):
-    def device_state(self, device_id: str, reported: dict[str, Any], source: str) -> None: ...
+    def device_state(self, device_id: str, reported: dict[str, Any], source: str, *, replace: bool = False) -> None: ...
 
     def device_connection(
         self,
@@ -26,9 +26,19 @@ class AdapterCallbacks(Protocol):
         capabilities: frozenset[Capability] | None = None,
         model: str | None = None,
         diagnostics: dict[str, Any] | None = None,
+        constraints: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
+        commands: tuple[str, ...] | None = None,
+        sensitive: frozenset[str] | None = None,
     ) -> None: ...
 
     def integration_changed(self, name: str) -> None: ...
+
+    def catalog_changed(
+        self, integration: str, changed: list[dict[str, Any]], removed: list[str], resync: bool
+    ) -> None: ...
+
+    def entity_renamed(self, integration: str, old: str, new: str) -> None: ...
 
 
 @dataclass
@@ -83,6 +93,17 @@ class DeviceAdapter(ABC):
 
     async def refresh(self, device: DeviceConfig) -> None:  # noqa: B027 - optional hook
         """Ask the device for fresh state (best effort)."""
+
+    def validate_command(self, device: DeviceConfig, cmd: DeviceCommand) -> None:  # noqa: B027 - optional hook
+        """Refuse parameters the real device does not accept (raise DeviceError 422)."""
+
+    def is_sensitive(self, device: DeviceConfig, cmd: DeviceCommand) -> bool:
+        """True for security-sensitive commands (unlock, garage/gate, valve, alarm)."""
+        return False
+
+    def expected(self, device: DeviceConfig, cmd: DeviceCommand, current: dict[str, Any]) -> dict[str, Any]:
+        """The reported state that proves the command took effect ({} = not confirmable by state)."""
+        return expected_state(cmd, current)
 
     @abstractmethod
     def status(self) -> IntegrationStatus: ...

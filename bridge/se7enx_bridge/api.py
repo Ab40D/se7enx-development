@@ -869,6 +869,8 @@ def create_app(
                         yield sse("light.command", ev.data)
                     elif ev.type in ("device.state", "device.removed", "integration.status", "safety"):
                         yield sse(ev.type, ev.data)  # hub-wide device events, visible to every session
+                    elif ev.type == "catalog.changed" and "integration.view" in session.permissions:
+                        yield sse(ev.type, ev.data)  # every HA entity: only for roles that may see the catalog
             finally:
                 sub.close()
                 state.streams[session.id] = max(0, state.streams.get(session.id, 1) - 1)

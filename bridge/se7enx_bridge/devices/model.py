@@ -13,6 +13,7 @@ Conventions (identical for every integration):
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -30,12 +31,43 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class Capability(StrEnum):
+    # --- control
     ON_OFF = "on_off"
     BRIGHTNESS = "brightness"  # absolute level 0-100 %
     DIM_RELATIVE = "dim_relative"  # start/stop dimming up or down
+    COLOR_TEMP = "color_temp"  # white colour temperature in kelvin (range in constraints)
+    COLOR = "color"  # RGB colour
     OPEN_CLOSE = "open_close"
     POSITION = "position"  # absolute position 0 (closed) - 100 (open)
     STOP = "stop"
+    TILT = "tilt"  # open/close the slats of a blind
+    TILT_POSITION = "tilt_position"  # absolute slat position 0-100
+    TARGET_TEMPERATURE = "target_temperature"  # setpoint (range/step/unit in constraints)
+    HVAC_MODE = "hvac_mode"  # one of constraints.hvacModes
+    PRESET = "preset"  # one of constraints.presetModes
+    FAN_SPEED = "fan_speed"  # 0-100 %, constraints.speedStep
+    OSCILLATE = "oscillate"
+    TARGET_HUMIDITY = "target_humidity"
+    MODE = "mode"  # one of constraints.modes (humidifier mode, water-heater operation mode)
+    LOCK = "lock"  # lock / unlock (unlock is security-sensitive)
+    LOCK_OPEN = "lock_open"  # open the latch (security-sensitive)
+    PRESS = "press"  # stateless button
+    ACTIVATE = "activate"  # scene or script
+    TRIGGER = "trigger"  # run an automation's actions
+    MEDIA_PLAYBACK = "media_playback"  # play / pause
+    MEDIA_STOP = "media_stop"
+    MEDIA_TRACK = "media_track"  # next / previous
+    VOLUME = "volume"  # 0-100 %
+    MUTE = "mute"
+    SOURCE = "source"  # one of constraints.sources
+    SELECT = "select"  # one of constraints.options
+    NUMBER = "number"  # value within constraints.min/max/step
+    START = "start"  # vacuum / lawn mower
+    PAUSE = "pause"
+    RETURN_HOME = "return_home"
+    ALARM_ARM = "alarm_arm"  # security-sensitive
+    ALARM_DISARM = "alarm_disarm"  # security-sensitive
+    # --- readings (read-only)
     POWER = "power"
     ENERGY = "energy"
     TEMPERATURE = "temperature"
@@ -43,6 +75,7 @@ class Capability(StrEnum):
     ILLUMINANCE = "illuminance"
     VALUE = "value"  # generic numeric reading with a unit
     BINARY = "binary"  # generic on/off reading (read-only)
+    TEXT = "text"  # textual state (read-only)
 
 
 COMMAND_CAPABILITY: dict[str, Capability] = {
@@ -52,20 +85,79 @@ COMMAND_CAPABILITY: dict[str, Capability] = {
     "set_brightness": Capability.BRIGHTNESS,
     "adjust_brightness": Capability.BRIGHTNESS,  # relative change, resolved by the hub against reported brightness
     "dim": Capability.DIM_RELATIVE,
+    "set_color_temp": Capability.COLOR_TEMP,
+    "set_color": Capability.COLOR,
     "open": Capability.OPEN_CLOSE,
     "close": Capability.OPEN_CLOSE,
     "stop": Capability.STOP,
     "set_position": Capability.POSITION,
+    "open_tilt": Capability.TILT,
+    "close_tilt": Capability.TILT,
+    "set_tilt": Capability.TILT_POSITION,
+    "set_temperature": Capability.TARGET_TEMPERATURE,
+    "set_hvac_mode": Capability.HVAC_MODE,
+    "set_preset": Capability.PRESET,
+    "set_fan_speed": Capability.FAN_SPEED,
+    "set_oscillation": Capability.OSCILLATE,
+    "set_humidity": Capability.TARGET_HUMIDITY,
+    "set_mode": Capability.MODE,
+    "lock": Capability.LOCK,
+    "unlock": Capability.LOCK,
+    "open_latch": Capability.LOCK_OPEN,
+    "press": Capability.PRESS,
+    "activate": Capability.ACTIVATE,
+    "trigger": Capability.TRIGGER,
+    "media_play": Capability.MEDIA_PLAYBACK,
+    "media_pause": Capability.MEDIA_PLAYBACK,
+    "media_stop": Capability.MEDIA_STOP,
+    "media_next": Capability.MEDIA_TRACK,
+    "media_previous": Capability.MEDIA_TRACK,
+    "set_volume": Capability.VOLUME,
+    "set_mute": Capability.MUTE,
+    "select_source": Capability.SOURCE,
+    "select_option": Capability.SELECT,
+    "set_value": Capability.NUMBER,
+    "start": Capability.START,
+    "pause": Capability.PAUSE,
+    "return_home": Capability.RETURN_HOME,
+    "alarm_arm": Capability.ALARM_ARM,
+    "alarm_disarm": Capability.ALARM_DISARM,
 }
 
-READ_ONLY_TYPES = ("sensor",)
+READ_ONLY_TYPES = ("sensor", "camera", "update", "generic")
 
 
 def commands_for(capabilities: frozenset[Capability] | set[Capability]) -> list[str]:
     return [cmd for cmd, cap in COMMAND_CAPABILITY.items() if cap in capabilities]
 
 
-DeviceType = Literal["light", "switch", "outlet", "cover", "sensor"]
+DeviceType = Literal[
+    "light",
+    "switch",
+    "outlet",
+    "cover",
+    "sensor",
+    "fan",
+    "climate",
+    "lock",
+    "media_player",
+    "scene",
+    "script",
+    "automation",
+    "button",
+    "number",
+    "select",
+    "vacuum",
+    "lawn_mower",
+    "valve",
+    "alarm",
+    "water_heater",
+    "humidifier",
+    "siren",
+    "camera",
+    "update",
+    "generic",  # an entity whose domain has no capability mapping yet: shown read-only, never dropped
+]
 CommandName = Literal[
     "turn_on",
     "turn_off",
@@ -73,12 +165,45 @@ CommandName = Literal[
     "set_brightness",
     "adjust_brightness",
     "dim",
+    "set_color_temp",
+    "set_color",
     "open",
     "close",
     "stop",
     "set_position",
+    "open_tilt",
+    "close_tilt",
+    "set_tilt",
+    "set_temperature",
+    "set_hvac_mode",
+    "set_preset",
+    "set_fan_speed",
+    "set_oscillation",
+    "set_humidity",
+    "set_mode",
+    "lock",
+    "unlock",
+    "open_latch",
+    "press",
+    "activate",
+    "trigger",
+    "media_play",
+    "media_pause",
+    "media_stop",
+    "media_next",
+    "media_previous",
+    "set_volume",
+    "set_mute",
+    "select_source",
+    "select_option",
+    "set_value",
+    "start",
+    "pause",
+    "return_home",
+    "alarm_arm",
+    "alarm_disarm",
 ]
-CommandSource = Literal["manual", "lamp", "keyboard", "gesture", "voice", "test", "assistant"]
+CommandSource = Literal["manual", "lamp", "keyboard", "gesture", "voice", "test", "assistant", "automation", "scene"]
 
 
 class ApiModel(BaseModel):
@@ -159,27 +284,55 @@ class ShellyDevice(_DeviceBase):
         return self
 
 
-_HA_DOMAIN_TYPES: dict[str, tuple[str, ...]] = {
+HA_DOMAIN_TYPES: dict[str, tuple[str, ...]] = {
     "light": ("light",),
-    "switch": ("switch", "outlet", "light"),
+    "switch": ("switch", "outlet", "light"),  # a relay can drive a lamp: on/off only, never a dimmer
     "input_boolean": ("switch",),
     "cover": ("cover",),
     "sensor": ("sensor",),
     "binary_sensor": ("sensor",),
+    "fan": ("fan",),
+    "climate": ("climate",),
+    "lock": ("lock",),
+    "media_player": ("media_player",),
+    "scene": ("scene",),
+    "script": ("script",),
+    "automation": ("automation",),
+    "button": ("button",),
+    "input_button": ("button",),
+    "number": ("number",),
+    "input_number": ("number",),
+    "select": ("select",),
+    "input_select": ("select",),
+    "vacuum": ("vacuum",),
+    "lawn_mower": ("lawn_mower",),
+    "valve": ("valve",),
+    "alarm_control_panel": ("alarm",),
+    "water_heater": ("water_heater",),
+    "humidifier": ("humidifier",),
+    "siren": ("siren",),
+    "camera": ("camera",),
+    "update": ("update",),
 }
+
+
+def ha_types_for(domain: str) -> tuple[str, ...]:
+    """SE7ENX device types an entity of this HA domain may be added as (unknown domain: generic)."""
+    return HA_DOMAIN_TYPES.get(domain, ("generic",))
 
 
 class HomeAssistantDevice(_DeviceBase):
     integration: Literal["homeassistant"]
     entity_id: str = Field(pattern=ENTITY_ID_PATTERN, max_length=255)
+    # HA entity-registry entry id: stable across entity_id renames, used to re-link renamed entities.
+    registry_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
     @model_validator(mode="after")
     def _domain_matches_type(self) -> HomeAssistantDevice:
         domain = self.entity_id.split(".", 1)[0]
-        if domain not in _HA_DOMAIN_TYPES:
-            raise ValueError(f"Home Assistant domain {domain!r} is not supported yet ({', '.join(_HA_DOMAIN_TYPES)})")
-        if self.type not in _HA_DOMAIN_TYPES[domain]:
-            raise ValueError(f"a {domain} entity cannot be a {self.type} device")
+        allowed = ha_types_for(domain)
+        if self.type not in allowed:
+            raise ValueError(f"a {domain} entity cannot be a {self.type} device (allowed: {', '.join(allowed)})")
         return self
 
 
@@ -257,14 +410,23 @@ class DevicePatch(ApiModel):
     acknowledge_real_control: bool = False
 
 
+_OPTION_TEXT = re.compile(r"^[^\x00-\x1f\x7f]{1,255}$")
+_MODE_TEXT = re.compile(r"^[A-Za-z0-9_ .:-]{1,64}$")
+ALARM_ARM_MODES = ("home", "away", "night", "vacation", "custom_bypass")
+
+
 class DeviceCommand(ApiModel):
     command: CommandName
     params: dict[str, Any] = Field(default_factory=dict)
     request_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     source: CommandSource = "manual"
+    # The user explicitly confirmed a security-sensitive action (unlock, garage/gate, valve, alarm).
+    # Required by the hub for such commands, together with the device.control_sensitive permission.
+    confirmed: bool = False
 
     @model_validator(mode="after")
     def _validate_params(self) -> DeviceCommand:
+        """Shape validation only. Ranges and option lists of the real device are checked by its adapter."""
         p = self.params
 
         def int_param(name: str, lo: int, hi: int) -> int:
@@ -273,31 +435,122 @@ class DeviceCommand(ApiModel):
                 raise ValueError(f"'{name}' must be an integer between {lo} and {hi}")
             return v
 
-        if self.command == "set_brightness":
-            self.params = {"brightness": int_param("brightness", 0, 100)}
-            extra = set(p) - {"brightness"}
-        elif self.command == "adjust_brightness":
+        def num_param(name: str, lo: float, hi: float) -> float | int:
+            v = p.get(name)
+            if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) or not lo <= v <= hi:
+                raise ValueError(f"'{name}' must be a number between {lo:g} and {hi:g}")
+            return v
+
+        def bool_param(name: str) -> bool:
+            v = p.get(name)
+            if not isinstance(v, bool):
+                raise ValueError(f"'{name}' must be true or false")
+            return v
+
+        def text_param(name: str, pattern: re.Pattern[str]) -> str:
+            v = p.get(name)
+            if not isinstance(v, str) or not pattern.match(v):
+                raise ValueError(f"'{name}' must be a non-empty string without control characters")
+            return v
+
+        c = self.command
+        allowed: set[str] = set()
+        clean: dict[str, Any] = {}
+        if c == "set_brightness":
+            clean, allowed = {"brightness": int_param("brightness", 0, 100)}, {"brightness"}
+        elif c == "adjust_brightness":
             delta = int_param("delta", -100, 100)
             if delta == 0:
                 raise ValueError("'delta' must not be 0")
-            self.params = {"delta": delta}
-            extra = set(p) - {"delta"}
-        elif self.command == "set_position":
-            self.params = {"position": int_param("position", 0, 100)}
-            extra = set(p) - {"position"}
-        elif self.command == "dim":
+            clean, allowed = {"delta": delta}, {"delta"}
+        elif c == "set_position":
+            clean, allowed = {"position": int_param("position", 0, 100)}, {"position"}
+        elif c == "set_tilt":
+            clean, allowed = {"tilt": int_param("tilt", 0, 100)}, {"tilt"}
+        elif c == "dim":
             if p.get("direction") not in ("up", "down", "stop"):
                 raise ValueError("'direction' must be 'up', 'down' or 'stop'")
-            clean: dict[str, Any] = {"direction": p["direction"]}
+            clean, allowed = {"direction": p["direction"]}, {"direction", "step"}
             if "step" in p:
                 clean["step"] = int_param("step", 1, 100)
-            self.params = clean
-            extra = set(p) - {"direction", "step"}
-        else:
-            extra = set(p)
+        elif c == "set_color_temp":
+            clean, allowed = {"kelvin": int_param("kelvin", 1000, 20000)}, {"kelvin"}
+        elif c == "set_color":
+            rgb = p.get("rgb")
+            if (
+                not isinstance(rgb, list)
+                or len(rgb) != 3
+                or any(isinstance(x, bool) or not isinstance(x, int) or not 0 <= x <= 255 for x in rgb)
+            ):
+                raise ValueError("'rgb' must be a list of three integers between 0 and 255")
+            clean, allowed = {"rgb": list(rgb)}, {"rgb"}
+        elif c == "set_temperature":
+            clean, allowed = {"temperature": num_param("temperature", -100, 1000)}, {"temperature"}
+        elif c in ("set_hvac_mode", "set_mode"):
+            clean, allowed = {"mode": text_param("mode", _MODE_TEXT)}, {"mode"}
+        elif c == "set_preset":
+            clean, allowed = {"preset": text_param("preset", _OPTION_TEXT)}, {"preset"}
+        elif c == "set_fan_speed":
+            clean, allowed = {"percentage": int_param("percentage", 0, 100)}, {"percentage"}
+        elif c == "set_oscillation":
+            clean, allowed = {"oscillating": bool_param("oscillating")}, {"oscillating"}
+        elif c == "set_humidity":
+            clean, allowed = {"humidity": int_param("humidity", 0, 100)}, {"humidity"}
+        elif c == "set_volume":
+            clean, allowed = {"volume": int_param("volume", 0, 100)}, {"volume"}
+        elif c == "set_mute":
+            clean, allowed = {"muted": bool_param("muted")}, {"muted"}
+        elif c == "select_source":
+            clean, allowed = {"source": text_param("source", _OPTION_TEXT)}, {"source"}
+        elif c == "select_option":
+            clean, allowed = {"option": text_param("option", _OPTION_TEXT)}, {"option"}
+        elif c == "set_value":
+            clean, allowed = {"value": num_param("value", -1e9, 1e9)}, {"value"}
+        elif c == "alarm_arm":
+            if p.get("mode") not in ALARM_ARM_MODES:
+                raise ValueError(f"'mode' must be one of {', '.join(ALARM_ARM_MODES)}")
+            clean, allowed = {"mode": p["mode"]}, {"mode", "pin"}
+        elif c in ("alarm_disarm", "unlock", "open_latch"):
+            allowed = {"pin"}
+        if "pin" in allowed and "pin" in p:
+            # Alarm/lock code typed by the user: forwarded to Home Assistant, never stored or logged.
+            pin = p["pin"]
+            if not isinstance(pin, str) or not re.fullmatch(r"[A-Za-z0-9*#]{1,32}", pin):
+                raise ValueError("'pin' must be 1-32 letters, digits, * or #")
+            clean["pin"] = pin
+        extra = set(p) - allowed
         if extra:
-            raise ValueError(f"unexpected parameter(s) for {self.command}: {', '.join(sorted(extra))}")
+            raise ValueError(f"unexpected parameter(s) for {c}: {', '.join(sorted(extra))}")
+        self.params = clean
         return self
+
+
+# ------------------------------------------------------------------------------------------------
+# Expected-state markers. A command's expected state is compared with what the device *reports*;
+# only a matching report makes a command "confirmed". These markers express what a plain value
+# cannot (a press confirms when the "last pressed" timestamp changes, a fan rounds to its steps).
+
+
+@dataclass(frozen=True)
+class Changed:
+    """Confirmed when the reported value is present and differs from ``before``."""
+
+    before: Any
+
+
+@dataclass(frozen=True)
+class OneOf:
+    """Confirmed when the reported value is one of ``values``."""
+
+    values: tuple[Any, ...]
+
+
+@dataclass(frozen=True)
+class Near:
+    """Confirmed when the reported number is within ``tolerance`` of ``value``."""
+
+    value: float
+    tolerance: float
 
 
 def expected_state(cmd: DeviceCommand, current: dict[str, Any]) -> dict[str, Any]:
@@ -327,15 +580,42 @@ def state_matches(expected: dict[str, Any], reported: dict[str, Any], tolerance:
         have = reported.get(key)
         if have is None:
             return False
-        if isinstance(want, bool) or isinstance(have, bool):
+        if isinstance(want, Changed):
+            if have == want.before:
+                return False
+        elif isinstance(want, OneOf):
+            if have not in want.values:
+                return False
+        elif isinstance(want, Near):
+            if isinstance(have, bool) or not isinstance(have, int | float) or abs(have - want.value) > want.tolerance:
+                return False
+        elif isinstance(want, bool) or isinstance(have, bool):
             if bool(have) is not bool(want):
                 return False
         elif isinstance(want, int | float) and isinstance(have, int | float):
             if abs(have - want) > tolerance:
                 return False
+        elif isinstance(want, list) and isinstance(have, list | tuple):
+            if len(want) != len(have) or any(
+                not isinstance(h, int | float) or abs(h - w) > max(tolerance, 8)
+                for w, h in zip(want, have, strict=True)
+            ):
+                return False
         elif have != want:
             return False
     return True
+
+
+def expected_json(expected: dict[str, Any] | None) -> dict[str, Any] | None:
+    """JSON view of an expected state (markers become plain values; 'changed' markers are omitted)."""
+    if expected is None:
+        return None
+    out: dict[str, Any] = {}
+    for key, want in expected.items():
+        if isinstance(want, Changed):
+            continue
+        out[key] = want.values[0] if isinstance(want, OneOf) else want.value if isinstance(want, Near) else want
+    return out
 
 
 class DeviceError(Exception):
@@ -376,4 +656,12 @@ class DeviceRuntime:
     capabilities: frozenset[Capability] = frozenset()
     model: str | None = None
     diagnostics: dict[str, Any] = field(default_factory=dict)
+    # Ranges and option lists of the real device (e.g. colour-temperature range, HVAC modes).
+    constraints: dict[str, Any] = field(default_factory=dict)
+    # Descriptive metadata from the integration (HA domain, device class, area, floor, unit ...).
+    meta: dict[str, Any] = field(default_factory=dict)
+    # Commands that need an explicit confirmation and the device.control_sensitive permission.
+    sensitive_commands: frozenset[str] = frozenset()
+    # Explicit command list from the adapter (precise per-feature support); None = derive from capabilities.
+    commands: tuple[str, ...] | None = None
     last_command_at: float = 0.0

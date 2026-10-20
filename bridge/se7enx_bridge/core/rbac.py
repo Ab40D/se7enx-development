@@ -27,6 +27,9 @@ PERMISSIONS: dict[str, str] = {
     "building.edit": "Create, rename and delete sites, buildings, floors, rooms and zones",
     "device.view": "View devices, their state and the safety status",
     "device.control": "Send commands to devices that have real control enabled",
+    "device.control_sensitive": (
+        "Unlock doors, open garage doors and gates, operate valves, arm or disarm alarms (always confirmed)"
+    ),
     "device.configure": "Add, change and remove devices, place them in rooms, enable real control",
     "integration.view": "View integration status (Home Assistant, KNX, Shelly)",
     "integration.configure": "Configure integrations and KNX interfaces, identify devices",
@@ -55,6 +58,7 @@ DEFAULT_MATRIX: dict[str, frozenset[str]] = {
             "building.edit",
             "device.view",
             "device.control",
+            "device.control_sensitive",
             "device.configure",
             "integration.view",
             "integration.configure",

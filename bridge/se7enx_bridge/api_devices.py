@@ -9,11 +9,12 @@ Configuration changes and every command (with its real outcome) go to the audit 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
@@ -22,7 +23,16 @@ from .config import normalize_ha_url
 from .core.audit import AuditLog
 from .core.rbac import PERMISSIONS
 from .devices.adapters.homeassistant import HomeAssistantAdapter
-from .devices.model import DEVICE_ID_PATTERN, ApiModel, DeviceCommand, DeviceConfig, DeviceError, DevicePatch
+from .devices.model import (
+    DEVICE_ID_PATTERN,
+    ENTITY_ID_PATTERN,
+    ApiModel,
+    DeviceCommand,
+    DeviceConfig,
+    DeviceError,
+    DevicePatch,
+    HomeAssistantDevice,
+)
 from .devices.registry import DeviceRegistry
 from .security import Session, SlidingWindowLimiter
 
@@ -59,6 +69,24 @@ class ShellyIdentifyRequest(ApiModel):
 
 
 DeviceId = Path(pattern=DEVICE_ID_PATTERN, max_length=48)
+
+
+class AdoptRequest(ApiModel):
+    entity_ids: list[Annotated[str, Field(pattern=ENTITY_ID_PATTERN, max_length=255)]] = Field(
+        min_length=1, max_length=500
+    )
+    room_id: str | None = Field(default=None, pattern=r"^room-[0-9a-f]{8}$")
+
+
+def _unique_id(entity_id: str, taken: set[str]) -> str:
+    """A stable ASCII device id from the entity_id (names may be in any script)."""
+    base = re.sub(r"[^a-z0-9]+", "-", entity_id.lower()).strip("-")[:44] or "ha-entity"
+    candidate, n = base, 2
+    while candidate in taken:
+        candidate, n = f"{base[:40]}-{n}", n + 1
+    return candidate
+
+
 # Command source (DeviceCommand.source) → audit ledger source
 LEDGER_SOURCE = {"gesture": "gesture", "voice": "voice", "assistant": "assistant", "test": "test"}
 
@@ -89,6 +117,7 @@ def build_device_router(
 
     config_limiter = SlidingWindowLimiter(30, 60.0)
     read_limiter = SlidingWindowLimiter(20, 10.0)
+    entity_limiter = SlidingWindowLimiter(600, 60.0)
     identify_limiter = SlidingWindowLimiter(10, 60.0)
 
     @r.get("/devices")
@@ -146,8 +175,13 @@ def build_device_router(
         limit(cmd_limiter, session.id, "commands")
         limit(global_cmd_limiter, "global", "commands on this hub")
         source = LEDGER_SOURCE.get(body.source, "ui")
+        # Alarm/lock codes are forwarded to the device and never written to the ledger.
+        logged = {k: v for k, v in body.params.items() if k != "pin"}
+        if "pin" in body.params:
+            logged["pinProvided"] = True
+        sensitive_ok = "device.control_sensitive" in session.permissions
         try:
-            result = await registry.execute(device_id, body, session.client_name)
+            result = await registry.execute(device_id, body, session.client_name, allow_sensitive=sensitive_ok)
         except DeviceError as err:
             ledger.record(
                 "device.command",
@@ -157,7 +191,7 @@ def build_device_router(
                 outcome="denied" if err.status in (403, 423) else "failed",
                 target_type="device",
                 target_id=device_id,
-                details={"command": body.command, "params": body.params, "error": err.code},
+                details={"command": body.command, "params": logged, "error": err.code, "confirmed": body.confirmed},
             )
             raise
         ledger.record(
@@ -168,7 +202,12 @@ def build_device_router(
             outcome=str(result.get("outcome", "ok")),
             target_type="device",
             target_id=device_id,
-            details={"command": body.command, "params": body.params, "delivery": result.get("delivery")},
+            details={
+                "command": body.command,
+                "params": logged,
+                "delivery": result.get("delivery"),
+                "confirmed": body.confirmed,
+            },
         )
         return result
 
@@ -252,6 +291,114 @@ def build_device_router(
     @r.get("/integrations/homeassistant/entities")
     async def ha_entities(_s: Session = Depends(need["integration.configure"])) -> dict[str, Any]:
         return {"entities": ha_adapter().entities()}
+
+    @r.get("/integrations/homeassistant/catalog")
+    async def ha_catalog(
+        session: Session = Depends(need["integration.view"]),
+        domain: Annotated[str | None, Query(max_length=400, pattern=r"^[a-z0-9_,]*$")] = None,
+        area: Annotated[str | None, Query(max_length=128)] = None,
+        floor: Annotated[str | None, Query(max_length=128)] = None,
+        availability: Annotated[str | None, Query(pattern=r"^(available|unavailable|disabled|not_loaded)$")] = None,
+        adopted: bool | None = None,
+        q: Annotated[str | None, Query(max_length=100)] = None,
+        limit_: Annotated[int, Query(alias="limit", ge=1, le=20000)] = 20000,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> dict[str, Any]:
+        """Every Home Assistant entity visible to the configured token, normalized. Filters are optional."""
+        limit(read_limiter, session.id, "catalog requests")
+        cat = ha_adapter().catalog()
+        counts: dict[str, int] = {}
+        for e in cat["entities"]:
+            counts[e["domain"]] = counts.get(e["domain"], 0) + 1
+        domains = {d for d in (domain or "").split(",") if d}
+        needle = (q or "").strip().lower()
+
+        def keep(e: dict[str, Any]) -> bool:
+            if domains and e["domain"] not in domains:
+                return False
+            if area is not None and (e["area"] or {}).get("id") != (area or None):
+                return False
+            if floor is not None and (e["floor"] or {}).get("id") != (floor or None):
+                return False
+            if availability and e["availability"] != availability:
+                return False
+            if adopted is not None and bool(e["adopted"]) is not adopted:
+                return False
+            return not needle or needle in e["entityId"] or needle in e["name"].lower()
+
+        matching = [e for e in cat["entities"] if keep(e)]
+        return {
+            **cat,
+            "entities": matching[offset : offset + limit_],
+            "matching": len(matching),
+            "countsByDomain": dict(sorted(counts.items())),
+        }
+
+    @r.get("/integrations/homeassistant/catalog/{entity_id}")
+    async def ha_catalog_entity(
+        entity_id: Annotated[str, Path(pattern=ENTITY_ID_PATTERN, max_length=255)],
+        session: Session = Depends(need["integration.view"]),
+    ) -> dict[str, Any]:
+        limit(entity_limiter, session.id, "entity requests")
+        entry = ha_adapter().entity_json(entity_id)
+        if entry is None:
+            raise DeviceError("HA_ENTITY_NOT_FOUND", f"{entity_id} does not exist in Home Assistant.", status=404)
+        return entry
+
+    @r.get("/integrations/homeassistant/diagnostics")
+    async def ha_diagnostics(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        return ha_adapter().diagnostics()
+
+    @r.post("/integrations/homeassistant/sync")
+    async def ha_sync(session: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        limit(config_limiter, session.id, "synchronisations")
+        return await ha_adapter().resync()
+
+    @r.post("/integrations/homeassistant/adopt")
+    async def ha_adopt(
+        body: AdoptRequest, request: Request, session: Session = Depends(need["device.configure"])
+    ) -> dict[str, Any]:
+        """Add Home Assistant entities as SE7ENX devices (control stays disabled until enabled per device)."""
+        limit(config_limiter, session.id, "configuration changes")
+        a = ha_adapter()
+        taken = {d.id for d in registry.store.config.devices}
+        devices: list[DeviceConfig] = []
+        skipped: list[dict[str, str]] = []
+        for entity_id in dict.fromkeys(body.entity_ids):
+            entry = a.entity_json(entity_id)
+            if entry is None:
+                skipped.append({"entityId": entity_id, "error": "HA_ENTITY_NOT_FOUND"})
+                continue
+            if entry["adopted"]:
+                skipped.append({"entityId": entity_id, "error": "ALREADY_ADDED"})
+                continue
+            device_id = _unique_id(entity_id, taken)
+            taken.add(device_id)
+            metadata: dict[str, Any] = {"roomId": body.room_id} if body.room_id else {}
+            if entry["area"] and entry["area"].get("name"):
+                metadata["room"] = entry["area"]["name"][:48]
+            devices.append(
+                HomeAssistantDevice(
+                    integration="homeassistant",
+                    id=device_id,
+                    name=(entry["name"] or entity_id)[:64],
+                    type=entry["type"],
+                    entity_id=entity_id,
+                    metadata=metadata,
+                )
+            )
+        added, failed = await registry.add_many(devices, session.client_name)
+        skipped += failed
+        record(
+            session,
+            request,
+            "device.added",
+            None,
+            integration="homeassistant",
+            count=len(added),
+            entities=[d["config"].get("entityId") for d in added][:50],
+        )
+        return {"added": added, "skipped": skipped}
 
     @r.get("/integrations")
     async def integrations(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:

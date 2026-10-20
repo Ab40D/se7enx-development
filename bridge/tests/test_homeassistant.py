@@ -89,7 +89,10 @@ def test_home_assistant_end_to_end(tmp_path: Path, fake_ha: Any, caplog: pytest.
         assert status["haVersion"] == "2026.10.0-fake" and status["lastSuccessAt"] and status["url"] == url
 
         entities = {e["entityId"]: e for e in bc.get("/integrations/homeassistant/entities").json()["entities"]}
-        assert "lock.front_door" not in entities  # unsupported domains are not offered
+        # Changed 2026-10-20 (NEXORA prompt, Phase 1): every domain is offered; nothing is filtered silently.
+        # The lock is listed with its real commands, and unlocking is flagged as security-sensitive.
+        assert entities["lock.front_door"]["commands"] == ["lock", "unlock"]
+        assert entities["lock.front_door"]["sensitiveCommands"] == ["unlock"]
         assert entities["light.kitchen"]["capabilities"] == ["brightness", "on_off"]
         assert entities["light.porch"]["capabilities"] == ["on_off"]  # onoff colour mode: no brightness
 

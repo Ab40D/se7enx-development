@@ -26,7 +26,6 @@ from ..events import EventBroker
 from .adapters.base import AdapterCallbacks, DeviceAdapter
 from .adapters.simulated import SimulatedAdapter, sample_devices
 from .model import (
-    COMMAND_CAPABILITY,
     READ_ONLY_TYPES,
     Capability,
     ConnectionState,
@@ -36,7 +35,7 @@ from .model import (
     DevicePatch,
     DeviceRuntime,
     commands_for,
-    expected_state,
+    expected_json,
     state_matches,
 )
 from .store import ConfigStore
@@ -45,7 +44,7 @@ log = logging.getLogger("se7enx.devices")
 audit = logging.getLogger("se7enx.audit")
 
 COMMAND_TIMEOUT_S = 12.0
-MAX_DEVICES = 500
+MAX_DEVICES = 2000  # adopted Home Assistant entities can be numerous
 
 AdapterFactory = Callable[[AdapterCallbacks], DeviceAdapter]
 
@@ -68,17 +67,19 @@ class DeviceRegistry:
         self.runtime: dict[str, DeviceRuntime] = {}
         self.safety: dict[str, Any] | None = None
         self._busy: set[str] = set()
+        self._background: set[asyncio.Task[None]] = set()
         factories: dict[str, AdapterFactory] = {"simulated": SimulatedAdapter}
         factories.update(adapter_factories or {})
         self.adapters: dict[str, DeviceAdapter] = {name: f(self) for name, f in factories.items()}
 
     # ------------------------------------------------------------------ adapter callbacks
 
-    def device_state(self, device_id: str, reported: dict[str, Any], source: str) -> None:
+    def device_state(self, device_id: str, reported: dict[str, Any], source: str, *, replace: bool = False) -> None:
+        """``replace``: the report is the complete current state (stale keys are dropped)."""
         rt = self.runtime.get(device_id)
         if rt is None:
             return
-        rt.reported = {**rt.reported, **reported}
+        rt.reported = dict(reported) if replace else {**rt.reported, **reported}
         rt.reported_at = rt.last_seen = time.time()
         rt.reported_source = source
         if rt.requested and state_matches(rt.requested, rt.reported):
@@ -94,10 +95,22 @@ class DeviceRegistry:
         capabilities: frozenset[Capability] | None = None,
         model: str | None = None,
         diagnostics: dict[str, Any] | None = None,
+        constraints: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
+        commands: tuple[str, ...] | None = None,
+        sensitive: frozenset[str] | None = None,
     ) -> None:
         rt = self.runtime.get(device_id)
         if rt is None:
             return
+        if constraints is not None:
+            rt.constraints = constraints
+        if meta is not None:
+            rt.meta = meta
+        if commands is not None:
+            rt.commands = commands
+        if sensitive is not None:
+            rt.sensitive_commands = sensitive
         rt.connection = status
         if status == "online":
             rt.last_seen = time.time()
@@ -116,6 +129,29 @@ class DeviceRegistry:
         adapter = self.adapters.get(name)
         if adapter is not None:
             self.broker.publish("integration.status", adapter.status().to_dict())
+
+    def catalog_changed(
+        self, integration: str, changed: list[dict[str, Any]], removed: list[str], resync: bool
+    ) -> None:
+        """Live changes of an integration's entity catalog (published to sessions with integration.view)."""
+        self.broker.publish(
+            "catalog.changed",
+            {"integration": integration, "changed": changed, "removed": removed, "resync": resync},
+        )
+
+    def entity_renamed(self, integration: str, old: str, new: str) -> None:
+        """An entity was renamed at the source (e.g. HA entity_id change): follow it, keep the device."""
+        touched = []
+        for d in list(self.store.config.devices):
+            if d.integration == integration and getattr(d, "entity_id", None) == old:
+                self.store.put_device(d.model_copy(update={"entity_id": new}))
+                touched.append(d.id)
+        if touched:
+            self.store.save()
+            audit.info("%s entity renamed %s -> %s; devices %s follow it", integration, old, new, touched)
+            task = asyncio.get_running_loop().create_task(self._sync(integration))
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -169,7 +205,7 @@ class DeviceRegistry:
         rt = self.runtime.setdefault(device_id, self._new_runtime(cfg))
         simulated = cfg.integration == "simulated"
         caps = rt.capabilities
-        commands = [] if cfg.type in READ_ONLY_TYPES else commands_for(caps)
+        commands = self._commands(cfg, rt)
         control_enabled = simulated or cfg.control_enabled
         details = cfg.model_dump(
             mode="json",
@@ -195,14 +231,23 @@ class DeviceRegistry:
                 "reported": rt.reported,
                 "reportedAt": _iso(rt.reported_at),
                 "source": rt.reported_source,
-                "requested": rt.requested,
+                "requested": expected_json(rt.requested),
                 "requestedAt": _iso(rt.requested_at),
                 "pending": rt.requested is not None,
             },
             "config": details,
             "credentialsStored": bool(self.store.device_secret(cfg.id)),
             "diagnostics": rt.diagnostics,
+            "constraints": rt.constraints,
+            "meta": rt.meta,
+            "sensitiveCommands": sorted(rt.sensitive_commands & set(commands)),
         }
+
+    @staticmethod
+    def _commands(cfg: DeviceConfig, rt: DeviceRuntime) -> list[str]:
+        if cfg.type in READ_ONLY_TYPES:
+            return []
+        return list(rt.commands) if rt.commands is not None else commands_for(rt.capabilities)
 
     def list_json(self) -> list[dict[str, Any]]:
         return [self.device_json(d.id) for d in self.store.config.devices]
@@ -244,6 +289,43 @@ class DeviceRegistry:
         await self._sync(device.integration)
         audit.info("client %r added %s device %r (%s)", client, device.integration, device.id, device.type)
         return self.device_json(device.id)
+
+    async def add_many(
+        self, devices: list[DeviceConfig], client: str
+    ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+        """Add several devices of one or more integrations, saving once. Returns (added, failed)."""
+        added: list[DeviceConfig] = []
+        failed: list[dict[str, str]] = []
+        for device in devices:
+            ref = getattr(device, "entity_id", None) or device.id
+            if self.store.find(device.id) is not None:
+                failed.append({"entityId": ref, "error": "DEVICE_EXISTS"})
+                continue
+            if len(self.store.config.devices) >= MAX_DEVICES:
+                failed.append({"entityId": ref, "error": "TOO_MANY_DEVICES"})
+                continue
+            adapter = self.adapters.get(device.integration)
+            if adapter is None:
+                failed.append({"entityId": ref, "error": "INTEGRATION_UNAVAILABLE"})
+                continue
+            validate = getattr(adapter, "validate_new", None)
+            try:
+                if validate is not None:
+                    device = await validate(device, None)
+            except DeviceError as err:
+                failed.append({"entityId": ref, "error": err.code})
+                continue
+            if device.integration != "simulated" and device.control_enabled:
+                device = device.model_copy(update={"control_enabled": False})
+            self.store.put_device(device)
+            self.runtime[device.id] = self._new_runtime(device)
+            added.append(device)
+        if added:
+            self.store.save()
+            for integration in sorted({d.integration for d in added}):
+                await self._sync(integration)
+            audit.info("client %r added %d devices: %s", client, len(added), [d.id for d in added][:20])
+        return [self.device_json(d.id) for d in added], failed
 
     async def update(self, device_id: str, patch: DevicePatch, client: str) -> dict[str, Any]:
         cfg = self._get(device_id)
@@ -322,19 +404,42 @@ class DeviceRegistry:
 
     # ------------------------------------------------------------------ commands
 
-    async def execute(self, device_id: str, cmd: DeviceCommand, client: str) -> dict[str, Any]:
+    async def execute(
+        self, device_id: str, cmd: DeviceCommand, client: str, *, allow_sensitive: bool = False
+    ) -> dict[str, Any]:
+        """Run one command. ``allow_sensitive``: the caller holds the device.control_sensitive permission."""
         cfg = self._get(device_id)
         rt = self.runtime.setdefault(device_id, self._new_runtime(cfg))
         adapter = self.adapters.get(cfg.integration)
-        cap = COMMAND_CAPABILITY[cmd.command]
-        if adapter is None or cfg.type in READ_ONLY_TYPES or cap not in rt.capabilities:
-            supported = ", ".join(commands_for(rt.capabilities)) if cfg.type not in READ_ONLY_TYPES else ""
+        allowed = self._commands(cfg, rt)
+        if adapter is None or cmd.command not in allowed:
             raise DeviceError(
                 "UNSUPPORTED_COMMAND",
                 f"{cfg.name} does not support '{cmd.command}'.",
-                hint=f"Supported: {supported}" if supported else "This device is read-only.",
+                hint=f"Supported: {', '.join(allowed)}" if allowed else "This device is read-only.",
                 status=400,
             )
+        adapter.validate_command(cfg, cmd)
+        if adapter.is_sensitive(cfg, cmd):
+            if cmd.source not in ("manual", "test"):
+                raise DeviceError(
+                    "SENSITIVE_SOURCE_REFUSED",
+                    f"'{cmd.command}' on {cfg.name} is security-sensitive and cannot be triggered by {cmd.source}.",
+                    hint="Use the device controls in the app; they ask for an explicit confirmation.",
+                    status=403,
+                )
+            if not allow_sensitive:
+                raise DeviceError(
+                    "SENSITIVE_PERMISSION_REQUIRED",
+                    f"'{cmd.command}' on {cfg.name} needs the 'device.control_sensitive' permission.",
+                    status=403,
+                )
+            if not cmd.confirmed:
+                raise DeviceError(
+                    "CONFIRMATION_REQUIRED",
+                    f"'{cmd.command}' on {cfg.name} is security-sensitive: confirm it explicitly.",
+                    status=428,
+                )
         simulated = cfg.integration == "simulated"
         if not simulated:
             if self.safety is not None:
@@ -360,7 +465,7 @@ class DeviceRegistry:
                 )
         if cmd.command == "adjust_brightness":
             cmd = self._resolve_relative(cfg, rt, cmd)
-        expected = expected_state(cmd, rt.reported)
+        expected = adapter.expected(cfg, cmd, rt.reported)
         if expected and self._reliable(cfg, rt) and state_matches(expected, rt.reported, tolerance=0):
             # State-aware: never re-send what the device reliably reports already.
             audit.info(
@@ -402,13 +507,14 @@ class DeviceRegistry:
         if result.outcome in ("confirmed", "simulated"):
             rt.requested = None
         audit.info(
-            "device command device=%r command=%s source=%s client=%r outcome=%s delivery=%s",
+            "device command device=%r command=%s source=%s client=%r outcome=%s delivery=%s sensitive=%s",
             device_id,
             cmd.command,
             cmd.source,
             client,
             result.outcome,
             result.delivery,
+            adapter.is_sensitive(cfg, cmd),
         )
         self._publish(device_id)
         return {

@@ -25,7 +25,7 @@ from .db import Database
 
 log = logging.getLogger("se7enx.ledger")
 
-_SENSITIVE = re.compile(r"pass|token|secret|code|key|auth|cookie|credential|hash", re.IGNORECASE)
+_SENSITIVE = re.compile(r"pass|token|secret|code|key|auth|cookie|credential|hash|\bpin\b", re.IGNORECASE)
 SOURCES = frozenset({"ui", "voice", "gesture", "assistant", "automation", "api", "cli", "system", "manual", "test"})
 
 
