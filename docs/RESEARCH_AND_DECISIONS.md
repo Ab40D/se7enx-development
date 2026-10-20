@@ -116,3 +116,26 @@ rate limits, no unsafe retries) and evidence-graded (requested ≠ confirmed).
 | D-08 | 2026-10-18 | Matter via Home Assistant; direct matterjs-server adapter later | Adopted / Planned |
 | D-09 | 2026-10-18 | Guest = in-browser simulation, never a server session; the Core rejects unauthenticated access | Adopted |
 | D-10 | 2026-10-18 | Monochrome design system (grayscale + semantic state colours only); logo untouched | Planned (M2) |
+
+### 2026-10-20 — Home Assistant: official API surface (checked in HA core source, `dev` branch)
+
+- `config/entity_registry/list`, `config/device_registry/list`, `config/area_registry/list` and
+  `config/floor_registry/list` carry **no** `@require_admin` (only update/remove/reorder do), so a
+  dedicated non-admin HA user works. Sources: `homeassistant/components/config/{entity,device,area,floor}_registry.py`.
+- Non-admin `subscribe_events` is limited to `SUBSCRIBE_ALLOWLIST`
+  (`homeassistant/auth/permissions/events.py`), which includes `state_changed`,
+  `entity_registry_updated`, `device_registry_updated`, `area_registry_updated`,
+  `floor_registry_updated` and `label_registry_updated`.
+- Registry event payloads: entity `{action: create|remove|update, entity_id, changes, old_entity_id?}`,
+  device `{action, device_id, changes|device}` (`homeassistant/helpers/{entity,device}_registry.py`).
+- `supported_features` bit values per domain were read from `components/<domain>/const.py` /
+  `__init__.py` (`<Domain>EntityFeature`), e.g. cover OPEN 1 CLOSE 2 SET_POSITION 4 STOP 8 OPEN_TILT 16
+  CLOSE_TILT 32 SET_TILT_POSITION 128; climate TARGET_TEMPERATURE 1 PRESET_MODE 16 TURN_OFF 128 TURN_ON 256;
+  fan SET_SPEED 1 OSCILLATE 2 PRESET_MODE 8 TURN_OFF 16 TURN_ON 32; media_player PLAY 16384 PAUSE 1.
+- **Decision:** keep `state_changed` (documented, simple) rather than the compressed `subscribe_entities`
+  stream; registries are re-fetched (debounced) on their update events instead of patched field by field.
+- **Decision:** the full entity catalog needs `integration.view` (it can include people's locations and
+  camera URLs carrying tokens, which are stripped anyway); regular users see only devices an admin added.
+- **Decision:** security-sensitive commands are never accepted from voice, gestures or the assistant.
+  HA's own Assist also requires explicitly exposing locks and similar entities; SE7ENX goes further
+  and refuses them outright from those sources.

@@ -125,3 +125,38 @@ Test numbers are only recorded when the suite was actually run.
     and are test-only:
     - line 64: `{ name: "On" }` also matches the commissioning button;
     - line 155: a non-waiting `isVisible()` races the building panel load.
+
+## 2026-10-20 — SE7ENX + NEXORA, Phase 1 (Home Assistant) and assistant identity
+
+- **Audit first:** `docs/AUDIT_2026-10-20.md` (architecture map, real vs simulated, gap report G1–G19).
+- **Root cause of "a light shows, the switches don't"** (three defects, all fixed):
+  1. the HA picker sorted lights first and cut the list at 200 rows; `switch.*` sorts after hundreds of
+     `sensor.*`, so switches vanished without a notice;
+  2. the hub kept only 6 domains (`SUPPORTED_DOMAINS`), silently;
+  3. the device model refused other domains, and the UI's `z.enum` would have failed the whole device
+     list on an unknown type.
+- **Backend** (`e0d0335`): `devices/ha_entities.py` normalizes any entity (capabilities, explicit command
+  list, constraints, normalized state, sensitivity) from domain + `supported_features` + attributes;
+  unknown domains stay as read-only `generic`. The HA adapter now reads the entity/device/area/floor
+  registries, follows registry events (rename via `old_entity_id` and registry id, remove, disable),
+  publishes batched `catalog.changed` events and exposes catalog/diagnostics/sync/adopt endpoints.
+  Commands are validated against the entity's real ranges and options before anything is sent.
+  Security-sensitive commands (unlock, garage/gate/door covers, valves, alarm, siren) need
+  `confirmed: true`, the new `device.control_sensitive` permission, and are refused from voice,
+  gesture and assistant sources. Alarm/lock codes are forwarded once and never logged.
+- **Changed assertion (not removed):** `tests/test_homeassistant.py` asserted
+  `"lock.front_door" not in entities  # unsupported domains are not offered`, i.e. the silent filter.
+  It now asserts the lock is offered with `lock/unlock` and that `unlock` is sensitive.
+- **Frontend** (`ff2a2f5`): HA explorer (search, filters, favorites, bulk add, diagnostics, live),
+  capability-driven `EntityControls` shared with `DeviceCard`, tolerant contract, i18n ×4.
+- **NEXORA** (`d36b0a1`): assistant identity, spoken alias "Seven X"/"Seven plus X" (pronunciation
+  setting, both understood), address stripping before number parsing, header launcher.
+- **Evidence:**
+  - pytest 237 passed + 1 skipped (knxd absent), including 29 new HA tests against the FAKE HA;
+  - vitest 286/286;
+  - default Playwright 35 + 1 skip;
+  - appliance Playwright on a native hub + FAKE HA: `devices` 4/4 (the 2 known selector bugs fixed),
+    `ha-explorer` 1/1, `camera-guest` 2/2 + 1 by-design skip (after reinstalling ffmpeg for the
+    synthetic video).
+- **Not verified:** a real Home Assistant installation (all HA results above are against the FAKE HA,
+  which implements HA's documented message shapes); real door locks, garage doors, valves or alarms.
