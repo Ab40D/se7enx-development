@@ -69,6 +69,29 @@ class MqttSettings(ApiModel):
     inspector_filters: list[Annotated[str, Field(max_length=256)]] = Field(default_factory=list, max_length=10)
 
 
+class NodeRedFlow(ApiModel):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    name: str = Field(min_length=1, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$")
+    # path under the Node-RED base URL (an "http in" node), never a full URL
+    # 1-8 segments, none empty and none starting with "." (no "//", no "..")
+    path: str = Field(max_length=200, pattern=r"^(/[A-Za-z0-9_~-][A-Za-z0-9_.~-]{0,63}){1,8}$")
+
+
+class NodeRedHook(ApiModel):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    name: str = Field(min_length=1, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$")
+    token_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")  # only the hash of the token is stored
+
+
+class NodeRedSettings(ApiModel):
+    url: str | None = Field(default=None, max_length=300)
+    verify_tls: bool = True
+    auth: Literal["none", "bearer", "basic"] = "none"
+    username: str | None = Field(default=None, max_length=128)
+    flows: list[NodeRedFlow] = Field(default_factory=list, max_length=50)
+    hooks: list[NodeRedHook] = Field(default_factory=list, max_length=20)
+
+
 class SecuritySettings(ApiModel):
     # Who may create an account: nobody (admins create users), invited people, or anyone who can reach the hub.
     registration: Literal["disabled", "invite", "open"] = "disabled"
@@ -83,6 +106,7 @@ class HubConfig(ApiModel):
     homeassistant: HomeAssistantSettings = Field(default_factory=HomeAssistantSettings)
     knx: KnxInterfaceSettings = Field(default_factory=KnxInterfaceSettings)
     mqtt: MqttSettings = Field(default_factory=MqttSettings)
+    nodered: NodeRedSettings = Field(default_factory=NodeRedSettings)
     building: BuildingModel = Field(default_factory=BuildingModel)
     # Permission overrides per role (the owner always has every permission). Empty = defaults.
     roles: dict[EditableRole, list[str]] = Field(default_factory=dict)
@@ -221,6 +245,16 @@ class ConfigStore:
         else:
             self._secrets.pop("mqtt", None)
 
+    def nodered_secret(self) -> str | None:
+        value = self._secrets.get("nodered", {}).get("secret")
+        return value if isinstance(value, str) and value else None
+
+    def set_nodered_secret(self, secret: str | None) -> None:
+        if secret:
+            self._secrets["nodered"] = {"secret": secret}
+        else:
+            self._secrets.pop("nodered", None)
+
     def _drop_orphan_secrets(self) -> None:
         ids = {d.id for d in self.config.devices}
         devices = self._secrets.get("devices", {})
@@ -238,6 +272,9 @@ class ConfigStore:
                 dev["credentialsRequired"] = True
         data["homeassistant"]["tokenRequired"] = self.ha_token() is not None
         data["mqtt"]["passwordRequired"] = self.mqtt_password() is not None
+        data["nodered"]["secretRequired"] = self.nodered_secret() is not None
+        for hook in data["nodered"].get("hooks", []):
+            hook.pop("tokenSha256", None)  # webhooks must be re-created after a restore
         data["exportedWithoutSecrets"] = True
         return data
 

@@ -8,11 +8,12 @@ Configuration changes and every command (with its real outcome) go to the audit 
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -36,7 +37,8 @@ from .devices.model import (
     MqttDevice,
 )
 from .devices.registry import DeviceRegistry
-from .devices.store import MqttSettings
+from .devices.store import MqttSettings, NodeRedFlow
+from .nodered import NodeRedService
 from .security import Session, SlidingWindowLimiter
 
 audit = logging.getLogger("se7enx.audit")
@@ -93,6 +95,25 @@ class MqttConfigRequest(ApiModel):
         return MqttSettings.model_validate(self.model_dump(exclude={"password", "clear_password"}))
 
 
+class NodeRedConfigRequest(ApiModel):
+    url: str = Field(min_length=1, max_length=300)
+    verify_tls: bool = True
+    auth: Literal["none", "bearer", "basic"] = "none"
+    username: str | None = Field(default=None, max_length=128)
+    secret: str | None = Field(default=None, min_length=1, max_length=512)
+    clear_secret: bool = False
+    flows: list[NodeRedFlow] = Field(default_factory=list, max_length=50)
+
+
+class NodeRedHookRequest(ApiModel):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    name: str = Field(min_length=1, max_length=64)
+
+
+class NodeRedTriggerRequest(ApiModel):
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
 class MqttAdoptRequest(ApiModel):
     keys: list[Annotated[str, Field(max_length=300)]] = Field(min_length=1, max_length=200)
     room_id: str | None = Field(default=None, pattern=r"^room-[0-9a-f]{8}$")
@@ -126,18 +147,26 @@ def build_device_router(
     cmd_limiter: SlidingWindowLimiter,
     global_cmd_limiter: SlidingWindowLimiter,
     on_removed: Callable[[str], None] | None = None,
+    nodered: NodeRedService | None = None,
 ) -> APIRouter:
     r = APIRouter(prefix="/api/v1")
     require: Callable[[str], Callable[..., Awaitable[Session]]] = auth.require
     need = {p: require(p) for p in PERMISSIONS}
 
-    def record(session: Session, request: Request, action: str, target_id: str | None, **details: Any) -> None:
+    def record(
+        session: Session,
+        request: Request,
+        action: str,
+        target_id: str | None,
+        target_type: str = "device",
+        **details: Any,
+    ) -> None:
         ledger.record(
             action,
             actor=auth.actor(session),
             source="ui",
             ip=client_ip(request),
-            target_type="device",
+            target_type=target_type,
             target_id=target_id,
             details=details,
         )
@@ -559,6 +588,96 @@ def build_device_router(
         added, failed = await registry.add_many(devices, session.client_name)
         record(session, request, "device.added", None, integration="mqtt", count=len(added))
         return {"added": added, "skipped": skipped + failed}
+
+    # ------------------------------------------------------------------ Node-RED
+
+    hook_limiter = SlidingWindowLimiter(60, 60.0)
+
+    def nr() -> NodeRedService:
+        if nodered is None:
+            raise DeviceError("INTEGRATION_UNAVAILABLE", "The Node-RED integration is not available.", status=404)
+        return nodered
+
+    @r.get("/integrations/nodered")
+    async def nodered_get(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        return {"config": nr().config_json(), "history": len(nr().history)}
+
+    @r.put("/integrations/nodered")
+    async def nodered_put(
+        body: NodeRedConfigRequest, request: Request, session: Session = Depends(need["integration.configure"])
+    ) -> dict[str, Any]:
+        limit(config_limiter, session.id, "configuration changes")
+        service = nr()
+        if len({f.id for f in body.flows}) != len(body.flows):
+            raise DeviceError("VALIDATION_ERROR", "Flow ids must be unique.", status=422)
+        try:
+            url = normalize_ha_url(body.url)  # same rules: http(s), a host, no credentials/query
+        except ValueError as err:
+            raise DeviceError("VALIDATION_ERROR", f"Node-RED URL {err}.", status=422) from err
+        c = service.cfg
+        c.url, c.verify_tls, c.auth, c.username, c.flows = url, body.verify_tls, body.auth, body.username, body.flows
+        if body.clear_secret:
+            registry.store.set_nodered_secret(None)
+        elif body.secret:
+            registry.store.set_nodered_secret(body.secret)
+        registry.store.save()
+        record(session, request, "integration.configured", "nodered", "integration", url=url, flows=len(body.flows))
+        return {"config": service.config_json(), "history": len(service.history)}
+
+    @r.post("/integrations/nodered/test")
+    async def nodered_test(session: Session = Depends(need["integration.configure"])) -> dict[str, Any]:
+        limit(identify_limiter, session.id, "connection tests")
+        return await nr().test()
+
+    @r.post("/integrations/nodered/hooks", status_code=201)
+    async def nodered_hook_create(
+        body: NodeRedHookRequest, request: Request, session: Session = Depends(need["integration.configure"])
+    ) -> dict[str, Any]:
+        limit(config_limiter, session.id, "configuration changes")
+        created = nr().create_hook(body.id, body.name)
+        record(session, request, "integration.webhook_created", body.id, "webhook")
+        return created  # the token is shown this once and never stored in clear
+
+    @r.delete("/integrations/nodered/hooks/{hook_id}", status_code=204)
+    async def nodered_hook_delete(
+        request: Request,
+        hook_id: Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")],
+        session: Session = Depends(need["integration.configure"]),
+    ) -> Response:
+        nr().delete_hook(hook_id)
+        record(session, request, "integration.webhook_removed", hook_id, "webhook")
+        return Response(status_code=204)
+
+    @r.post("/integrations/nodered/flows/{flow_id}/trigger")
+    async def nodered_trigger(
+        body: NodeRedTriggerRequest,
+        request: Request,
+        flow_id: Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")],
+        session: Session = Depends(need["automation.run"]),
+    ) -> dict[str, Any]:
+        limit(cmd_limiter, session.id, "commands")
+        if len(json.dumps(body.payload)) > 4096:
+            raise DeviceError("PAYLOAD_TOO_LARGE", "Trigger payloads are limited to 4 KB.", status=413)
+        try:
+            result = await nr().trigger(flow_id, body.payload, session.client_name)
+        except DeviceError as err:
+            record(session, request, "nodered.trigger", flow_id, "flow", outcome="failed", error=err.code)
+            raise
+        record(session, request, "nodered.trigger", flow_id, "flow", outcome="accepted")
+        return result
+
+    @r.get("/integrations/nodered/history")
+    async def nodered_history(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:
+        return {"entries": list(nr().history)[::-1]}
+
+    @r.post("/hooks/nodered/{hook_id}", status_code=202)
+    async def nodered_webhook(
+        request: Request, hook_id: Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")]
+    ) -> dict[str, Any]:
+        """Called by Node-RED (server to server) with its webhook token. Becomes an event, never a command."""
+        limit(hook_limiter, hook_id, "webhook calls")
+        body = await request.body()
+        return nr().receive(hook_id, request.headers.get("authorization"), body[: 16 * 1024 + 1])
 
     @r.get("/integrations")
     async def integrations(_s: Session = Depends(need["integration.view"])) -> dict[str, Any]:

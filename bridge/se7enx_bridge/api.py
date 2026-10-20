@@ -50,6 +50,7 @@ from .events import EventBroker
 from .group_address import GroupAddressError, GroupAddressPolicy, parse_group_address
 from .hosts import HostPolicy
 from .knx import GatewayTarget, KnxError, KnxService, KnxStatus, gateway_allowed, now_iso
+from .nodered import NodeRedService
 from .security import PairingManager, Session, SessionStore, SlidingWindowLimiter, format_code
 from .stt import MAX_AUDIO_BYTES, SttClient
 
@@ -871,7 +872,7 @@ def create_app(
                         yield sse("light.command", ev.data)
                     elif ev.type in ("device.state", "device.removed", "integration.status", "safety"):
                         yield sse(ev.type, ev.data)  # hub-wide device events, visible to every session
-                    elif ev.type == "catalog.changed" and "integration.view" in session.permissions:
+                    elif ev.type in ("catalog.changed", "nodered.event") and "integration.view" in session.permissions:
                         yield sse(ev.type, ev.data)  # every HA entity: only for roles that may see the catalog
             finally:
                 sub.close()
@@ -910,6 +911,7 @@ def create_app(
             state.cmd_limiter,
             state.global_cmd_limiter,
             on_removed=state.commissioning.forget,  # evidence never outlives the device
+            nodered=NodeRedService(state.registry.store, state.broker),
         )
     )
     app.include_router(
