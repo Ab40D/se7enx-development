@@ -9,7 +9,17 @@ from ..model import Capability, CommandResult, DeviceCommand, DeviceConfig, Devi
 from .base import DeviceAdapter, IntegrationStatus
 
 _CAPS: dict[str, frozenset[Capability]] = {
-    "light": frozenset({Capability.ON_OFF, Capability.BRIGHTNESS, Capability.DIM_RELATIVE}),
+    "light": frozenset(
+        {
+            Capability.ON_OFF,
+            Capability.BRIGHTNESS,
+            Capability.DIM_RELATIVE,
+            Capability.COLOR,
+            Capability.COLOR_TEMP,
+            Capability.EFFECT,
+            Capability.WHITE,
+        }
+    ),
     "switch": frozenset({Capability.ON_OFF}),
     "outlet": frozenset({Capability.ON_OFF, Capability.POWER, Capability.ENERGY}),
     "cover": frozenset({Capability.OPEN_CLOSE, Capability.STOP, Capability.POSITION}),
@@ -18,6 +28,15 @@ _SENSOR_CAPS = {
     "temperature": (Capability.TEMPERATURE, 21.5, "°C"),
     "humidity": (Capability.HUMIDITY, 45.0, "%"),
     "illuminance": (Capability.ILLUMINANCE, 320.0, "lx"),
+}
+
+
+# A simulated RGB+CCT light (white mode, colour temperature 2200-6500 K, two effects): demo/test only.
+SIM_LIGHT_CONSTRAINTS: dict[str, Any] = {
+    "colorTemp": {"min": 2200, "max": 6500, "unit": "K"},
+    "effects": ["none", "breathe", "candle"],
+    "lightKind": "rgbcct",
+    "colorModes": ["color_temp", "hs", "white"],
 }
 
 
@@ -57,7 +76,7 @@ class SimulatedAdapter(DeviceAdapter):
 
     def _initial(self, device: SimulatedDevice) -> dict[str, Any]:
         if device.type == "light":
-            return {"on": False, "brightness": 0}
+            return {"on": False, "brightness": 0, "colorMode": "color_temp", "colorTempK": 3000}
         if device.type == "outlet":
             return {"on": False, "power": 0.0, "energy": 0.0}
         if device.type == "cover":
@@ -76,7 +95,11 @@ class SimulatedAdapter(DeviceAdapter):
             if d.id not in self._state:
                 self._state[d.id] = self._initial(d)
             self.cb.device_connection(
-                d.id, "online", capabilities=self.capabilities(d), model="SE7ENX simulated device"
+                d.id,
+                "online",
+                capabilities=self.capabilities(d),
+                model="SE7ENX simulated device",
+                constraints=SIM_LIGHT_CONSTRAINTS if d.type == "light" else {},
             )
             self.cb.device_state(d.id, dict(self._state[d.id]), "simulated")
 
@@ -105,6 +128,25 @@ class SimulatedAdapter(DeviceAdapter):
             s["moving"] = "stopped"
         elif c == "stop":
             s["moving"] = "stopped"
+        elif c == "set_color":
+            s.update(rgb=list(p["rgb"]), colorMode="hs", on=True, effect="none")
+            s["brightness"] = s.get("brightness") or 100
+        elif c == "set_color_temp":
+            k = SIM_LIGHT_CONSTRAINTS["colorTemp"]
+            if not k["min"] <= p["kelvin"] <= k["max"]:
+                raise DeviceError(
+                    "COMMAND_OUT_OF_RANGE", f"The simulated light accepts {k['min']}-{k['max']} K.", status=422
+                )
+            s.update(colorTempK=p["kelvin"], colorMode="color_temp", on=True, effect="none")
+            s["brightness"] = s.get("brightness") or 100
+        elif c == "set_white":
+            s.update(colorMode="white", on=True, effect="none")
+            s["brightness"] = s.get("brightness") or 100
+        elif c == "set_effect":
+            if p["effect"] not in SIM_LIGHT_CONSTRAINTS["effects"]:
+                raise DeviceError("COMMAND_OUT_OF_RANGE", f"Effect {p['effect']!r} is not offered.", status=422)
+            s.update(effect=p["effect"], on=True)
+            s["brightness"] = s.get("brightness") or 100
         if "energy" in s:
             now = time.monotonic()
             last = self._energy_t.get(device.id, now)

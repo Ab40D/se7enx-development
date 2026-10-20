@@ -77,7 +77,10 @@ def rich_entities() -> dict[str, dict[str, Any]]:
             "state": "on",
             "attributes": {
                 "friendly_name": "FAKE Studio",
-                "supported_color_modes": ["color_temp", "hs"],
+                "supported_color_modes": ["color_temp", "hs", "white"],
+                "supported_features": 4,  # LightEntityFeature.EFFECT
+                "effect_list": ["off", "Rainbow", "Candle"],
+                "effect": "off",
                 "color_mode": "color_temp",
                 "brightness": 128,
                 "color_temp_kelvin": 3000,
@@ -535,6 +538,10 @@ class FakeHomeAssistant:
                 attrs.update(color_temp_kelvin=data["color_temp_kelvin"], color_mode="color_temp")
             if domain == "light" and "rgb_color" in data:
                 attrs.update(rgb_color=data["rgb_color"], color_mode="hs")
+            if domain == "light" and "effect" in data and data["effect"] in a.get("effect_list", []):
+                attrs["effect"] = data["effect"]
+            if domain == "light" and data.get("white") and "white" in a.get("supported_color_modes", []):
+                attrs["color_mode"] = "white"
             await self.set_state(entity_id, "on" if on else "off", **attrs)
         elif domain == "cover":
             if "current_position" not in a:  # open/close-only cover (e.g. a garage door)

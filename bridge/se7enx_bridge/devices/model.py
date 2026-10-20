@@ -37,6 +37,8 @@ class Capability(StrEnum):
     DIM_RELATIVE = "dim_relative"  # start/stop dimming up or down
     COLOR_TEMP = "color_temp"  # white colour temperature in kelvin (range in constraints)
     COLOR = "color"  # RGB colour
+    EFFECT = "effect"  # one of constraints.effects
+    WHITE = "white"  # dedicated white mode (RGBW/RGB+CCT lights)
     OPEN_CLOSE = "open_close"
     POSITION = "position"  # absolute position 0 (closed) - 100 (open)
     STOP = "stop"
@@ -87,6 +89,8 @@ COMMAND_CAPABILITY: dict[str, Capability] = {
     "dim": Capability.DIM_RELATIVE,
     "set_color_temp": Capability.COLOR_TEMP,
     "set_color": Capability.COLOR,
+    "set_effect": Capability.EFFECT,
+    "set_white": Capability.WHITE,
     "open": Capability.OPEN_CLOSE,
     "close": Capability.OPEN_CLOSE,
     "stop": Capability.STOP,
@@ -167,6 +171,8 @@ CommandName = Literal[
     "dim",
     "set_color_temp",
     "set_color",
+    "set_effect",
+    "set_white",
     "open",
     "close",
     "stop",
@@ -465,6 +471,14 @@ class MqttDevice(_DeviceBase):
     brightness_state_topic: MqttTopic | None = None
     brightness_json_key: JsonKey | None = None
     brightness_scale: int = Field(default=255, ge=1, le=65535)  # device range 0..scale
+    # JSON lights (Zigbee2MQTT / HA json schema): {"color": {"r":..,"g":..,"b":..}}, {"color_temp": mireds}
+    json_color: bool = False
+    json_color_temp: bool = False
+    min_mireds: int = Field(default=153, ge=50, le=1000)
+    max_mireds: int = Field(default=500, ge=50, le=1000)
+    effects: list[Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_clean_text)]] = Field(
+        default_factory=list, max_length=50
+    )
     position_command_topic: MqttTopic | None = None
     position_state_topic: MqttTopic | None = None
     position_json_key: JsonKey | None = None
@@ -489,6 +503,12 @@ class MqttDevice(_DeviceBase):
             raise ValueError("an MQTT sensor needs a state topic")
         if self.json_commands and self.type not in ("light", "switch", "outlet"):
             raise ValueError("JSON commands are supported for lights, switches and outlets")
+        if (self.json_color or self.json_color_temp or self.effects) and not (
+            self.type == "light" and self.json_commands
+        ):
+            raise ValueError("colour, colour temperature and effects need a JSON light (jsonCommands)")
+        if self.min_mireds >= self.max_mireds:
+            raise ValueError("minMireds must be lower than maxMireds")
         commands = {t for t in (self.command_topic, self.brightness_command_topic, self.position_command_topic) if t}
         if self.state_topic in commands and not self.json_commands:
             raise ValueError("the state topic must differ from the command topics (state is never a command)")
@@ -594,6 +614,8 @@ class DeviceCommand(ApiModel):
             ):
                 raise ValueError("'rgb' must be a list of three integers between 0 and 255")
             clean, allowed = {"rgb": list(rgb)}, {"rgb"}
+        elif c == "set_effect":
+            clean, allowed = {"effect": text_param("effect", _OPTION_TEXT)}, {"effect"}
         elif c == "set_temperature":
             clean, allowed = {"temperature": num_param("temperature", -100, 1000)}, {"temperature"}
         elif c in ("set_hvac_mode", "set_mode"):
@@ -663,6 +685,23 @@ class Near:
     tolerance: float
 
 
+@dataclass(frozen=True)
+class RgbNear:
+    """Confirmed when the reported colour is close to ``value`` after normalising both to full brightness.
+
+    Devices that report CIE xy (Zigbee) or fold brightness into rgb never echo the exact triple."""
+
+    value: tuple[int, int, int]
+    tolerance: float = 48.0
+
+
+def _rgb_close(want: tuple[int, int, int], have: Any, tolerance: float) -> bool:
+    if not isinstance(have, list | tuple) or len(have) != 3 or not all(isinstance(h, int | float) for h in have):
+        return False
+    wm, hm = max(want) or 1, max(have) or 1
+    return all(abs(w * 255 / wm - h * 255 / hm) <= tolerance for w, h in zip(want, have, strict=True))
+
+
 def expected_state(cmd: DeviceCommand, current: dict[str, Any]) -> dict[str, Any]:
     """The reported state a successful command should eventually produce (used for confirmation)."""
     c, p = cmd.command, cmd.params
@@ -699,6 +738,9 @@ def state_matches(expected: dict[str, Any], reported: dict[str, Any], tolerance:
         elif isinstance(want, Near):
             if isinstance(have, bool) or not isinstance(have, int | float) or abs(have - want.value) > want.tolerance:
                 return False
+        elif isinstance(want, RgbNear):
+            if not _rgb_close(want.value, have, want.tolerance):
+                return False
         elif isinstance(want, bool) or isinstance(have, bool):
             if bool(have) is not bool(want):
                 return False
@@ -724,7 +766,15 @@ def expected_json(expected: dict[str, Any] | None) -> dict[str, Any] | None:
     for key, want in expected.items():
         if isinstance(want, Changed):
             continue
-        out[key] = want.values[0] if isinstance(want, OneOf) else want.value if isinstance(want, Near) else want
+        out[key] = (
+            want.values[0]
+            if isinstance(want, OneOf)
+            else list(want.value)
+            if isinstance(want, RgbNear)
+            else want.value
+            if isinstance(want, Near)
+            else want
+        )
     return out
 
 

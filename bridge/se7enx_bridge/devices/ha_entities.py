@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .model import Capability as C
-from .model import Changed, DeviceCommand, DeviceError, Near, OneOf, expected_state, ha_types_for
+from .model import Changed, DeviceCommand, DeviceError, Near, OneOf, RgbNear, expected_state, ha_types_for
 
 # --------------------------------------------------------------------------- feature bits (HA core)
 COVER_OPEN, COVER_CLOSE, COVER_SET_POSITION, COVER_STOP = 1, 2, 4, 8
@@ -43,6 +43,23 @@ MOWER_START, MOWER_PAUSE, MOWER_DOCK = 1, 2, 4
 SIREN_TURN_ON, SIREN_TURN_OFF = 1, 2
 
 COLOR_MODES_RGB = ("hs", "xy", "rgb", "rgbw", "rgbww")
+LIGHT_EFFECT = 4  # LightEntityFeature.EFFECT
+
+
+def light_kind(modes: list[str], dimmable: bool) -> str:
+    """onoff | dimmable | ct | rgb | rgbw | rgbcct, from the light's supported colour modes."""
+    rgb = any(m in modes for m in COLOR_MODES_RGB)
+    if rgb and ("color_temp" in modes or "rgbww" in modes):
+        return "rgbcct"
+    if "rgbw" in modes:
+        return "rgbw"
+    if rgb:
+        return "rgb"
+    if "color_temp" in modes:
+        return "ct"
+    return "dimmable" if dimmable else "onoff"
+
+
 SENSITIVE_COVER_CLASSES = ("garage", "gate", "door")
 _SENSOR_CLASSES = {
     "temperature": C.TEMPERATURE,
@@ -163,6 +180,22 @@ def _light(spec: EntitySpec, state: str, a: dict[str, Any], _ctx: dict[str, Any]
             spec.reported["rgb"] = [_int(x) for x in rgb]
     if on and isinstance(a.get("color_mode"), str):
         spec.reported["colorMode"] = a["color_mode"][:32]
+    if "white" in modes:
+        spec.capabilities.add(C.WHITE)
+        spec.commands.append("set_white")
+    effects = _str_list(a.get("effect_list"))
+    if _features(a) & LIGHT_EFFECT and effects:
+        spec.capabilities.add(C.EFFECT)
+        spec.commands.append("set_effect")
+        spec.constraints["effects"] = effects
+        if on and isinstance(a.get("effect"), str):
+            spec.reported["effect"] = a["effect"][:64]
+    for key, attr, n in (("rgbw", "rgbw_color", 4), ("rgbww", "rgbww_color", 5)):
+        v = a.get(attr)
+        if on and isinstance(v, list | tuple) and len(v) == n and all(_int(x) is not None for x in v):
+            spec.reported[key] = [_int(x) for x in v]
+    spec.constraints["lightKind"] = light_kind(modes, dimmable)
+    spec.constraints["colorModes"] = modes
 
 
 def _switch(spec: EntitySpec, state: str, a: dict[str, Any], _ctx: dict[str, Any]) -> None:
@@ -636,6 +669,8 @@ def validate_constraints(entity_id: str, spec: EntitySpec, cmd: DeviceCommand) -
         one_of(p["source"], k.get("sources", []), "Source")
     elif c == "select_option":
         one_of(p["option"], k.get("options", []), "Option")
+    elif c == "set_effect":
+        one_of(p["effect"], k.get("effects", []), "Effect")
     elif c == "alarm_arm":
         one_of(p["mode"], k.get("armModes", []), "Arming mode")
     if "pin" in p and "pin" not in k:
@@ -672,7 +707,11 @@ def expected(entity_id: str, spec: EntitySpec, cmd: DeviceCommand, current: dict
     if c == "set_color_temp":
         return {"colorTempK": Near(p["kelvin"], max(50.0, p["kelvin"] * 0.02))}
     if c == "set_color":
-        return {"rgb": p["rgb"]}
+        return {"rgb": RgbNear(tuple(p["rgb"]))}
+    if c == "set_effect":
+        return {"effect": p["effect"]}
+    if c == "set_white":
+        return {"colorMode": "white"}
     if c == "set_tilt":
         return {"tilt": p["tilt"]}
     if c == "set_temperature":
@@ -767,6 +806,10 @@ def service_for(entity_id: str, cmd: DeviceCommand) -> tuple[str, str, dict[str,
         return domain, "turn_on", {"color_temp_kelvin": p["kelvin"]}
     if c == "set_color":
         return domain, "turn_on", {"rgb_color": p["rgb"]}
+    if c == "set_effect":
+        return domain, "turn_on", {"effect": p["effect"]}
+    if c == "set_white":
+        return domain, "turn_on", {"white": True}
     if c == "set_position":
         service = "set_valve_position" if domain == "valve" else "set_cover_position"
         return domain, service, {"position": p["position"]}

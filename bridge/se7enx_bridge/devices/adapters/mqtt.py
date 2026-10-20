@@ -36,6 +36,8 @@ from ..model import (
     DeviceConfig,
     DeviceError,
     MqttDevice,
+    Near,
+    RgbNear,
     expected_state,
     mqtt_filter_valid,
     state_matches,
@@ -61,6 +63,11 @@ _RAW_TEMPLATE = re.compile(r"^\{\{\s*value\s*\}\}$")
 
 # Home Assistant MQTT discovery abbreviations used by common firmwares (Zigbee2MQTT, Tasmota, ESPHome).
 ABBREVIATIONS = {
+    "clrm": "color_mode",
+    "sup_clrm": "supported_color_modes",
+    "fx_list": "effect_list",
+    "min_mirs": "min_mireds",
+    "max_mirs": "max_mireds",
     "avty": "availability",
     "avty_t": "availability_topic",
     "bri_cmd_t": "brightness_command_topic",
@@ -170,6 +177,11 @@ def _s(v: Any, n: int = 64) -> str | None:
     return str(v)[:n] if isinstance(v, str | int | float) and not isinstance(v, bool) and str(v) else None
 
 
+def _str_modes(d: dict[str, Any]) -> list[str]:
+    modes = d.get("supported_color_modes")
+    return [m for m in modes if isinstance(m, str)] if isinstance(modes, list) else []
+
+
 def parse_discovery(topic: str, payload: bytes, prefix: str) -> dict[str, Any] | None:
     """A proposal from one discovery message; {"removed": key} for an empty payload; None if not discovery."""
     rest = topic[len(prefix) + 1 :] if topic.startswith(prefix + "/") else None
@@ -231,6 +243,17 @@ def parse_discovery(topic: str, payload: bytes, prefix: str) -> dict[str, Any] |
         "stateJsonKey": key,
         "jsonCommands": json_schema,
         "brightness": bool(d.get("brightness")) if json_schema else bool(d.get("brightness_command_topic")),
+        "jsonColor": json_schema
+        and (
+            any(m in _str_modes(d) for m in ("xy", "hs", "rgb", "rgbw", "rgbww"))
+            or bool(d.get("xy") or d.get("hs") or d.get("rgb"))
+        ),
+        "jsonColorTemp": json_schema and ("color_temp" in _str_modes(d) or bool(d.get("color_temp") is True)),
+        "minMireds": int(d["min_mireds"]) if isinstance(d.get("min_mireds"), int) else 153,
+        "maxMireds": int(d["max_mireds"]) if isinstance(d.get("max_mireds"), int) else 500,
+        "effects": [str(e)[:64] for e in d.get("effect_list", [])[:50] if isinstance(e, str)]
+        if d.get("effect")
+        else [],
         "brightnessCommandTopic": _s(d.get("brightness_command_topic"), 256),
         "brightnessStateTopic": _s(d.get("brightness_state_topic"), 256),
         "brightnessScale": int(d["brightness_scale"]) if isinstance(d.get("brightness_scale"), int) else 255,
@@ -250,6 +273,48 @@ def parse_discovery(topic: str, payload: bytes, prefix: str) -> dict[str, Any] |
         "reason": "; ".join(reasons) or None,
     }
     return proposal
+
+
+def xy_to_rgb(x: float, y: float) -> list[int] | None:
+    """CIE 1931 xy -> sRGB (full brightness), for lights that only report xy (e.g. Zigbee2MQTT)."""
+    if y <= 0 or x < 0 or x + y > 1.0001:
+        return None
+    big_x, big_y, big_z = x / y, 1.0, (1.0 - x - y) / y
+    lin = (
+        big_x * 3.2406 - big_y * 1.5372 - big_z * 0.4986,
+        -big_x * 0.9689 + big_y * 1.8758 + big_z * 0.0415,
+        big_x * 0.0557 - big_y * 0.2040 + big_z * 1.0570,
+    )
+    m = max(max(lin), 1e-9)
+
+    def gamma(c: float) -> float:
+        c = max(0.0, c / m)
+        return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+    return [round(min(1.0, gamma(c)) * 255) for c in lin]
+
+
+def constraints_for(d: MqttDevice) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if d.type != "light":
+        return out
+    if d.json_color_temp:
+        out["colorTemp"] = {"min": round(1e6 / d.max_mireds), "max": round(1e6 / d.min_mireds), "unit": "K"}
+    if d.effects:
+        out["effects"] = list(d.effects)
+    dimmable = bool(d.brightness_command_topic or (d.json_commands and d.brightness_json_key))
+    out["lightKind"] = (
+        "rgbcct"
+        if d.json_color and d.json_color_temp
+        else "rgb"
+        if d.json_color
+        else "ct"
+        if d.json_color_temp
+        else "dimmable"
+        if dimmable
+        else "onoff"
+    )
+    return out
 
 
 def _json_path(data: Any, path: str) -> Any:
@@ -275,11 +340,38 @@ def _number(v: Any) -> float | None:
         return None
 
 
+def _parse_colour(device: MqttDevice, data: dict[str, Any]) -> dict[str, Any]:
+    """Colour fragment of a JSON light state: rgb (or xy -> approximate rgb), colour temperature, mode."""
+    out: dict[str, Any] = {}
+    color = data.get("color")
+    if device.json_color and isinstance(color, dict):
+        if all(isinstance(color.get(k), int | float) and not isinstance(color.get(k), bool) for k in "rgb"):
+            out["rgb"] = [max(0, min(255, round(color[k]))) for k in "rgb"]
+        elif isinstance(color.get("x"), int | float) and isinstance(color.get("y"), int | float):
+            rgb = xy_to_rgb(float(color["x"]), float(color["y"]))
+            if rgb:
+                out["rgb"] = rgb
+    mireds = _number(data.get("color_temp"))
+    if device.json_color_temp and mireds and mireds > 0:
+        out["colorTempK"] = round(1e6 / mireds)
+    if (device.json_color or device.json_color_temp) and isinstance(data.get("color_mode"), str):
+        out["colorMode"] = data["color_mode"][:32]
+    if device.effects and isinstance(data.get("effect"), str):
+        out["effect"] = data["effect"][:64]
+    return out
+
+
 def parse_state(device: MqttDevice, topic: str, payload: bytes) -> dict[str, Any]:
     """Reported-state fragment from one message on one of the device's state topics."""
     text = _decode(payload)
     data: Any = None
-    if device.state_json_key or device.brightness_json_key or device.position_json_key:
+    if (
+        device.state_json_key
+        or device.brightness_json_key
+        or device.position_json_key
+        or device.json_color
+        or device.json_color_temp
+    ):
         with contextlib.suppress(ValueError):
             data = json.loads(text)
     out: dict[str, Any] = {}
@@ -329,6 +421,8 @@ def parse_state(device: MqttDevice, topic: str, payload: bytes) -> dict[str, Any
             and (device.brightness_json_key or device.brightness_state_topic)
         ):
             out["brightness"] = 0
+        if device.type == "light" and isinstance(data, dict):
+            out.update(_parse_colour(device, data))
     if topic == device.brightness_state_topic:
         b = _number(text)
         if b is not None:
@@ -365,6 +459,13 @@ def capabilities_for(d: MqttDevice) -> frozenset[Capability]:
         caps.add(Capability.ON_OFF)
         if d.type == "light" and (d.brightness_command_topic or (d.json_commands and d.brightness_json_key)):
             caps.add(Capability.BRIGHTNESS)
+        if d.type == "light" and d.json_commands:
+            if d.json_color:
+                caps.add(Capability.COLOR)
+            if d.json_color_temp:
+                caps.add(Capability.COLOR_TEMP)
+            if d.effects:
+                caps.add(Capability.EFFECT)
     elif d.type == "cover":
         if d.command_topic:
             caps.add(Capability.OPEN_CLOSE)
@@ -407,6 +508,17 @@ def publishes_for(d: MqttDevice, cmd: DeviceCommand, reported: dict[str, Any]) -
             return [(d.command_topic, json.dumps({"state": d.payload_on, "brightness": level}))]
         assert d.brightness_command_topic
         return [(d.brightness_command_topic, str(level))]
+    if c in ("set_color", "set_color_temp", "set_effect"):
+        assert d.command_topic and d.json_commands
+        if c == "set_color":
+            r, g, b = p["rgb"]
+            body: dict[str, Any] = {"state": d.payload_on, "color": {"r": r, "g": g, "b": b}}
+        elif c == "set_color_temp":
+            mireds = max(d.min_mireds, min(d.max_mireds, round(1e6 / p["kelvin"])))
+            body = {"state": d.payload_on, "color_temp": mireds}
+        else:
+            body = {"effect": p["effect"]}
+        return [(d.command_topic, json.dumps(body))]
     if c in ("open", "close", "stop"):
         assert d.command_topic
         payload = {"open": d.payload_open, "close": d.payload_close, "stop": d.payload_stop}[c]
@@ -598,7 +710,10 @@ class MqttAdapter(DeviceAdapter):
                 self._set("connected", f"Connected to MQTT broker {c.host}:{c.port}")
                 for dev_id, d in self._devices.items():
                     self.cb.device_connection(
-                        dev_id, "online" if not d.availability_topic else "unknown", capabilities=capabilities_for(d)
+                        dev_id,
+                        "online" if not d.availability_topic else "unknown",
+                        capabilities=capabilities_for(d),
+                        constraints=constraints_for(d),
                     )
                 reader = asyncio.create_task(self._read(client))
                 reconf = asyncio.create_task(self._reconfigured.wait())
@@ -699,6 +814,25 @@ class MqttAdapter(DeviceAdapter):
         assert isinstance(device, MqttDevice)
         return capabilities_for(device)
 
+    def validate_command(self, device: DeviceConfig, cmd: DeviceCommand) -> None:
+        assert isinstance(device, MqttDevice)
+        k = constraints_for(device)
+        if cmd.command == "set_color_temp" and "colorTemp" in k:
+            lo, hi = k["colorTemp"]["min"], k["colorTemp"]["max"]
+            if not lo <= cmd.params["kelvin"] <= hi:
+                raise DeviceError("COMMAND_OUT_OF_RANGE", f"{device.name} accepts {lo}-{hi} K.", status=422)
+        if cmd.command == "set_effect" and cmd.params["effect"] not in device.effects:
+            raise DeviceError(
+                "COMMAND_OUT_OF_RANGE", f"Effect {cmd.params['effect']!r} is not offered by {device.name}.", status=422
+            )
+
+    def expected(self, device: DeviceConfig, cmd: DeviceCommand, current: dict[str, Any]) -> dict[str, Any]:
+        if cmd.command == "set_color":
+            return {"rgb": RgbNear(tuple(cmd.params["rgb"]))}
+        if cmd.command == "set_color_temp":
+            return {"colorTempK": Near(cmd.params["kelvin"], max(60.0, cmd.params["kelvin"] * 0.03))}
+        return expected_state(cmd, current)
+
     async def sync(self, devices: list[DeviceConfig]) -> None:
         self._devices = {d.id: d for d in devices if isinstance(d, MqttDevice)}
         self._by_topic = {}
@@ -713,7 +847,10 @@ class MqttAdapter(DeviceAdapter):
                 await self._sync_subscriptions()
             for dev_id, d in self._devices.items():
                 self.cb.device_connection(
-                    dev_id, "online" if not d.availability_topic else "unknown", capabilities=capabilities_for(d)
+                    dev_id,
+                    "online" if not d.availability_topic else "unknown",
+                    capabilities=capabilities_for(d),
+                    constraints=constraints_for(d),
                 )
         else:
             status = {"auth_failed": "unauthorized", "not_configured": "error"}.get(self._state, "offline")
@@ -731,7 +868,7 @@ class MqttAdapter(DeviceAdapter):
             raise DeviceError(
                 "MQTT_TOPIC_REFUSED", "Refused to publish outside the device's command topics.", status=500
             )
-        want = expected_state(cmd, current) if device.state_topic or device.brightness_state_topic else {}
+        want = self.expected(device, cmd, current) if device.state_topic or device.brightness_state_topic else {}
         fut: asyncio.Future[bool] | None = None
         if want:
             fut = asyncio.get_running_loop().create_future()

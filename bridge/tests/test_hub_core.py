@@ -330,7 +330,9 @@ def test_device_api_simulated_and_policy(tmp_path: Path, caplog: pytest.LogCaptu
             {"command": "set_brightness", "params": {"brightness": 40}, "requestId": "a1"},
         )
         assert r.status_code == 200 and r.json()["outcome"] == "simulated"
-        assert r.json()["device"]["state"]["reported"] == {"on": True, "brightness": 40}
+        reported = r.json()["device"]["state"]["reported"]
+        # the simulated light is RGB+CCT since the lighting work: it also reports its colour mode
+        assert {k: reported[k] for k in ("on", "brightness")} == {"on": True, "brightness": 40}
         r = bc.post(
             "/devices/sim-living-light/commands",
             {"command": "set_position", "params": {"position": 5}, "requestId": "a2"},

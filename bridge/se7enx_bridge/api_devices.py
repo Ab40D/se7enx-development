@@ -567,6 +567,12 @@ def build_device_router(
             if p["suggestedType"] == "light":
                 if p.get("jsonCommands") and p.get("brightness"):
                     fields["brightness_json_key"] = "brightness"
+                if p.get("jsonCommands"):
+                    fields["json_color"] = bool(p.get("jsonColor"))
+                    fields["json_color_temp"] = bool(p.get("jsonColorTemp"))
+                    fields["min_mireds"] = p.get("minMireds") or 153
+                    fields["max_mireds"] = p.get("maxMireds") or 500
+                    fields["effects"] = p.get("effects") or []
                 fields["brightness_command_topic"] = p.get("brightnessCommandTopic")
                 fields["brightness_state_topic"] = p.get("brightnessStateTopic")
                 fields["brightness_scale"] = p.get("brightnessScale") or 255
