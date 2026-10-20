@@ -2,7 +2,7 @@
 /**
  * Smart Light Experience screen: the selected light, its provider, honest REAL HARDWARE /
  * SIMULATION status, confirmed state, on/off, brightness (only for dimmable lights), the last
- * command's execution state, and "Talk to SE7ENX".
+ * command's execution state, and NEXORA (the SE7ENX assistant).
  */
 import { Ban, Cable, FlaskConical, Lightbulb, Minus, Plus, Power, RefreshCw } from "lucide-react";
 import { useState } from "react";

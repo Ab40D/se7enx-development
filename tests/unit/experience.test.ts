@@ -1,5 +1,5 @@
 /**
- * Experience pipeline, Digital Twin view and "Talk to SE7ENX" replies.
+ * Experience pipeline, Digital Twin view and NEXORA (the SE7ENX assistant) replies.
  * The hub is MOCKED here (useHub.command is replaced); no network and no hardware are involved.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";

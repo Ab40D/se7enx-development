@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProductAlias } from "@/lib/assistant/identity";
 import { Download, Mic, MicOff, Radio, ShieldAlert, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SecureContextHelp } from "@/components/security/secure-context-help";
@@ -100,6 +101,18 @@ export function VoicePanel() {
         {hubOk ? t("voice.engine.hubReady", { model: caps.hub?.model ?? "?" }) : t("voice.engine.hubMissing")}{" "}
         {caps.browser ? t("voice.engine.browserNote") : t("voice.engine.browserMissing")}
       </p>
+      <Label htmlFor="voice-alias">{t("nexora.alias.label")}</Label>
+      <select
+        id="voice-alias"
+        value={voice.alias}
+        onChange={(e) => setVoice({ alias: e.target.value as ProductAlias })}
+        className="h-11 w-full rounded-xl border border-ink-600 bg-ink-900/80 px-3 text-sm text-ink-50"
+        data-testid="voice-alias"
+      >
+        <option value="seven-x">{t("nexora.alias.sevenX")}</option>
+        <option value="seven-plus-x">{t("nexora.alias.sevenPlusX")}</option>
+      </select>
+      <p className="text-xs text-ink-400">{t("nexora.alias.hint")}</p>
     </div>
   );
 

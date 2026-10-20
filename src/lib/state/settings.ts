@@ -4,6 +4,7 @@
  * Persisted, NON-SECRET user preferences (localStorage), validated with zod on
  * load. Pairing tokens and Home Assistant tokens are never stored here.
  */
+import { DEFAULT_ALIAS, PRODUCT_ALIASES } from "@/lib/assistant/identity";
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -31,6 +32,8 @@ export const VoiceSettingsSchema = z.object({
   handsFree: z.boolean(),
   /** auto = local hub speech when the hub offers it, else the browser's speech recognition */
   engine: z.enum(["auto", "browser", "hub"]).default("auto"),
+  /** How NEXORA pronounces SE7ENX ("Seven X" or "Seven plus X"); both are understood. */
+  alias: z.enum(PRODUCT_ALIASES).default(DEFAULT_ALIAS),
 });
 export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
 
@@ -55,7 +58,7 @@ export const DEFAULT_GESTURE_SETTINGS: GestureSettings = {
   facing: "user",
 };
 
-export const DEFAULT_VOICE_SETTINGS: VoiceSettings = { lang: "en-US", preferOnDevice: false, handsFree: false, engine: "auto" };
+export const DEFAULT_VOICE_SETTINGS: VoiceSettings = { lang: "en-US", preferOnDevice: false, handsFree: false, engine: "auto", alias: DEFAULT_ALIAS };
 
 export const DEFAULT_CONNECTION_PREFS: ConnectionPrefs = {
   // Appliance build: the UI is served by the hub itself, so the hub is this page's origin.

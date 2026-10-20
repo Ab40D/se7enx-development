@@ -103,7 +103,7 @@ export const ar: Messages = {
       gesture: "الإيماءة",
       voice: "الصوت",
       test: "الاختبار",
-      assistant: "تحدّث إلى SE7ENX",
+      assistant: "NEXORA",
     },
   },
   cmd: {
@@ -273,8 +273,8 @@ export const ar: Messages = {
     },
   },
   assistant: {
-    title: "تحدّث إلى SE7ENX",
-    subtitle: "اكتب أو تحدّث بالعربية أو الدارجة أو الفرنسية أو الإنجليزية.",
+    title: "NEXORA",
+    subtitle: "مساعدك في SE7ENX. اكتب أو تحدّث بالعربية أو الدارجة أو الفرنسية أو الإنجليزية.",
     placeholder: "اكتب رسالة…",
     send: "إرسال",
     micStart: "تحدّث",
@@ -315,7 +315,7 @@ export const ar: Messages = {
       error: "مزوّد الذكاء الاصطناعي غير متاح؛ أجاب المساعد المدمج بدلًا منه.",
     },
     reply: {
-      greeting: "مرحبًا، أنا SE7ENX. كيف يمكنني مساعدتك في التحكم بالإضاءة؟",
+      greeting: "مرحبًا، أنا NEXORA، مساعدك في SE7ENX. كيف يمكنني مساعدتك في التحكم بالإضاءة؟",
       turnedOn: "تم تشغيل الإضاءة.",
       turnedOff: "تم إطفاء الإضاءة.",
       turnedOnSim: "تم تشغيل الإضاءة (محاكاة).",
@@ -671,7 +671,7 @@ export const ar: Messages = {
     phrasesSub: "يتم تجاهل كلمات الحشو مثل «من فضلك». تُرفض صيغ النفي والجمل الأخرى.",
     switchOn: "تشغيل",
     switchOff: "إطفاء",
-    chatHint: "للجمل الطبيعية والسطوع والدارجة، استخدم «تحدّث إلى SE7ENX» في تبويب التجربة.",
+    chatHint: "للجمل الطبيعية والسطوع والدارجة، اسأل NEXORA (تبويب التجربة أو زر NEXORA في الأعلى).",
     target: "الصوت يتحكم في: {name}",
     reason: {
       empty: "لم يتم التعرّف على شيء.",
@@ -1155,7 +1155,7 @@ export const ar: Messages = {
     automation_run: "تشغيل الأتمتة",
     safety_stop: "تفعيل الإيقاف الطارئ",
     safety_release: "إلغاء الإيقاف الطارئ",
-    assistant_use: "استخدام Talk to SE7ENX",
+    assistant_use: "استخدام المساعد NEXORA",
     audit_view: "قراءة سجل النشاط",
     user_manage: "إدارة المستخدمين والدعوات",
     role_manage: "تعديل صلاحيات الأدوار",
@@ -1424,7 +1424,7 @@ export const ar: Messages = {
       ui: "التطبيق",
       voice: "الصوت",
       gesture: "الإيماءة",
-      assistant: "Talk to SE7ENX",
+      assistant: "NEXORA",
       automation: "الأتمتة",
       api: "واجهة برمجية",
       cli: "وحدة تحكم المحور",
@@ -1698,6 +1698,17 @@ export const ar: Messages = {
       registries: "السجلات:",
       generic: "تُعرض كعامة (للقراءة فقط) لأن SE7ENX لا يملك بعدُ أدوات تحكم لهذه المجالات: {domains}.",
       noIssues: "لا توجد مشاكل في الصلاحيات أو السجلات.",
+    },
+  },
+  nexora: {
+    open: "اسأل NEXORA",
+    close: "إغلاق NEXORA",
+    description: "يتحكم NEXORA في الجهاز المحدد في تجربة الإضاءة الذكية، بنفس الصلاحيات وفحوص الأمان مثل كل أدوات التحكم، ولا ينفّذ أي شيء خارج ذلك.",
+    alias: {
+      label: "كيف ينطق NEXORA اسم «SE7ENX»؟",
+      sevenX: "«سفن إكس» (Seven X)",
+      sevenPlusX: "«سفن بلس إكس» (Seven plus X)",
+      hint: "يتغير النطق فقط. يفهم NEXORA الصيغتين عندما تخاطبه، وكذلك اسمه: «سفن إكس، أطفئ الضوء» أو «NEXORA، هل الضوء مشغّل؟».",
     },
   },
 };

@@ -4,6 +4,7 @@ import { Cable, Clapperboard, OctagonX, Play } from "lucide-react";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { NexoraLauncher } from "@/components/experience/nexora-launcher";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
 import { useTarget } from "@/lib/experience/store";
@@ -81,6 +82,7 @@ export function Header() {
             {t((target ? targetSim : mode === "simulation") ? "header.short.sim" : "header.short.live")}
           </Badge>
 
+          <NexoraLauncher />
           <LanguageSwitcher />
           <AccountMenu />
           <Button

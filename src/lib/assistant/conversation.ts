@@ -1,6 +1,6 @@
 "use client";
 /**
- * "Talk to SE7ENX" conversation: typed or push-to-talk input → local intent engine
+ * NEXORA (the SE7ENX assistant) conversation: typed or push-to-talk input → local intent engine
  * (optional hub LLM fallback for messages the local engine does not understand) → the single
  * experience pipeline → truthful, localized reply (optionally spoken).
  *

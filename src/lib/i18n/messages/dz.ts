@@ -103,7 +103,7 @@ export const dz: Messages = {
       gesture: "الإشارة",
       voice: "الصوت",
       test: "التست",
-      assistant: "هدر مع SE7ENX",
+      assistant: "NEXORA",
     },
   },
   cmd: {
@@ -273,8 +273,8 @@ export const dz: Messages = {
     },
   },
   assistant: {
-    title: "هدر مع SE7ENX",
-    subtitle: "اكتب ولا هدر بالدارجة، بالعربية، بالفرونسي ولا بالإنجليزية.",
+    title: "NEXORA",
+    subtitle: "المساعد تاعك في SE7ENX. اكتب ولا هدر بالدارجة، بالعربية، بالفرونسي ولا بالإنجليزية.",
     placeholder: "اكتب ميساج…",
     send: "ابعث",
     micStart: "هدر",
@@ -315,7 +315,7 @@ export const dz: Messages = {
       error: "الذكاء الاصطناعي ما راهوش متوفر؛ المساعد المدمج هو اللي جاوب.",
     },
     reply: {
-      greeting: "مرحبا بيك خويا! أنا SE7ENX. واش نقدر نعاونك مع الضو؟",
+      greeting: "مرحبا بيك خويا! أنا NEXORA، المساعد تاعك في SE7ENX. واش نقدر نعاونك مع الضو؟",
       turnedOn: "الضو راهو شاعل.",
       turnedOff: "الضو راهو طافي.",
       turnedOnSim: "الضو راهو شاعل (سيمولاسيون).",
@@ -670,7 +670,7 @@ export const dz: Messages = {
     phrasesSub: "الكلمات الزايدين كيما «عافاك» يتخلاو. النفي والجمل الأخرين يترفضو.",
     switchOn: "شعّل",
     switchOff: "طفّي",
-    chatHint: "للجمل العادية، قوة الضو والدارجة، خدم بـ «هدر مع SE7ENX» في تبويب التجربة.",
+    chatHint: "للجمل العادية، قوة الضو والدارجة، سقسي NEXORA (تبويب التجربة ولا البوطون NEXORA الفوق).",
     target: "الصوت يتحكم في: {name}",
     reason: {
       empty: "ما تعرف والو.",
@@ -1154,7 +1154,7 @@ export const dz: Messages = {
     automation_run: "يشعّل الأتمتة",
     safety_stop: "يحبّس كلش (الإيقاف الطارئ)",
     safety_release: "ينحّي الإيقاف الطارئ",
-    assistant_use: "يهدر مع Talk to SE7ENX",
+    assistant_use: "يخدم بالمساعد NEXORA",
     audit_view: "يقرا سجل واش صرا",
     user_manage: "يسيّر المستعملين والدعوات",
     role_manage: "يبدّل صلاحيات الأدوار",
@@ -1423,7 +1423,7 @@ export const dz: Messages = {
       ui: "التطبيق",
       voice: "الصوت",
       gesture: "الإشارة باليد",
-      assistant: "Talk to SE7ENX",
+      assistant: "NEXORA",
       automation: "الأتمتة",
       api: "API",
       cli: "كونسول الهاب",
@@ -1697,6 +1697,17 @@ export const dz: Messages = {
       registries: "الريجيستر:",
       generic: "باينين عامّين (للقراية برك) خاطر SE7ENX مازال ما عندوش تحكم لهذو: {domains}.",
       noIssues: "ما كاين حتى مشكل في البرميسيون ولا الريجيستر.",
+    },
+  },
+  nexora: {
+    open: "سقسي NEXORA",
+    close: "سكّر NEXORA",
+    description: "NEXORA يتحكم في الجهاز اللي مختار في تجربة الضو، بنفس البرميسيونات والتحقيقات تاع الأمان كيما كل التحكم. ما يدير حتى حاجة أخرى.",
+    alias: {
+      label: "كيفاش NEXORA ينطق «SE7ENX»؟",
+      sevenX: "«سفن إكس» (Seven X)",
+      sevenPlusX: "«سفن بلس إكس» (Seven plus X)",
+      hint: "غير النطق اللي يتبدّل. NEXORA يفهم الزوج كي تهدر معاه، ويفهم حتى سميتو: «سفن إكس، طفي الضو» ولا «NEXORA، الضو شاعل؟».",
     },
   },
 };

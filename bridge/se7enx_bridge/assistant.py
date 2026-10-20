@@ -1,4 +1,4 @@
-"""Optional LLM intent interpreter for "Talk to SE7ENX".
+"""Optional LLM intent interpreter for NEXORA, the SE7ENX assistant.
 
 Disabled unless the operator sets ``SE7ENX_LLM_URL`` + ``SE7ENX_LLM_MODEL`` (any OpenAI-compatible
 chat-completions API, for example a local Ollama/llama.cpp server on the LAN).
@@ -57,7 +57,10 @@ intents:
 
 Rules: never invent devices, rooms or values; if unsure use "unknown"; brightness requests only
 when the light is dimmable, otherwise "unknown". "language" is the language of the message
-("dz" for Algerian Darija, "ar" for Modern Standard Arabic)."""
+("dz" for Algerian Darija, "ar" for Modern Standard Arabic).
+The assistant is called NEXORA and the product SE7ENX, which people say "Seven X" or "Seven plus X"
+(also "7x", "سفن إكس"). Such a name at the start or end of a message is only an address: ignore
+it, and never read the "seven" or "7" in it as a value."""
 
 
 class LlmIntent(BaseModel):

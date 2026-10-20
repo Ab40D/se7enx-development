@@ -103,7 +103,7 @@ export const fr: Messages = {
       gesture: "geste",
       voice: "voix",
       test: "test",
-      assistant: "Parler à SE7ENX",
+      assistant: "NEXORA",
     },
   },
   cmd: {
@@ -274,8 +274,8 @@ export const fr: Messages = {
     },
   },
   assistant: {
-    title: "Parler à SE7ENX",
-    subtitle: "Écrivez ou parlez en français, anglais, arabe ou darija.",
+    title: "NEXORA",
+    subtitle: "Votre assistant SE7ENX. Écrivez ou parlez en français, anglais, arabe ou darija.",
     placeholder: "Écrivez un message…",
     send: "Envoyer",
     micStart: "Parler",
@@ -316,7 +316,7 @@ export const fr: Messages = {
       error: "Le fournisseur IA n’est pas disponible ; l’assistant intégré a répondu à sa place.",
     },
     reply: {
-      greeting: "Bonjour, je suis SE7ENX. Comment puis-je vous aider avec votre lumière ?",
+      greeting: "Bonjour, je suis NEXORA, votre assistant SE7ENX. Comment puis-je vous aider avec votre lumière ?",
       turnedOn: "La lumière est allumée.",
       turnedOff: "La lumière est éteinte.",
       turnedOnSim: "La lumière est allumée (simulation).",
@@ -675,7 +675,7 @@ export const fr: Messages = {
     phrasesSub: "Les mots de remplissage comme « s’il te plaît » sont ignorés. Les négations et autres phrases sont rejetées.",
     switchOn: "Allumer",
     switchOff: "Éteindre",
-    chatHint: "Pour des phrases naturelles, la luminosité et la darija, utilisez « Parler à SE7ENX » dans l’onglet Expérience.",
+    chatHint: "Pour des phrases naturelles, la luminosité et la darija, demandez à NEXORA (onglet Expérience ou bouton NEXORA en haut).",
     target: "La voix commande : {name}",
     reason: {
       empty: "Rien n’a été reconnu.",
@@ -1165,7 +1165,7 @@ export const fr: Messages = {
     automation_run: "Lancer les automatisations",
     safety_stop: "Déclencher l’arrêt d’urgence",
     safety_release: "Lever l’arrêt d’urgence",
-    assistant_use: "Utiliser Talk to SE7ENX",
+    assistant_use: "Utiliser l’assistant NEXORA",
     audit_view: "Lire le journal d’activité",
     user_manage: "Gérer les utilisateurs et invitations",
     role_manage: "Modifier les droits des rôles",
@@ -1434,7 +1434,7 @@ export const fr: Messages = {
       ui: "appli",
       voice: "voix",
       gesture: "geste",
-      assistant: "Talk to SE7ENX",
+      assistant: "NEXORA",
       automation: "automatisation",
       api: "API",
       cli: "console du hub",
@@ -1708,6 +1708,17 @@ export const fr: Messages = {
       registries: "Registres :",
       generic: "Affichés comme génériques (lecture seule) car SE7ENX n’a pas encore de commandes pour ces domaines : {domains}.",
       noIssues: "Aucun problème de permission ou de registre.",
+    },
+  },
+  nexora: {
+    open: "Demander à NEXORA",
+    close: "Fermer NEXORA",
+    description: "NEXORA agit sur l’appareil sélectionné dans l’Expérience lumière, avec les mêmes permissions et contrôles de sécurité que toutes les commandes. Il n’exécute rien d’autre.",
+    alias: {
+      label: "Comment NEXORA doit-il prononcer « SE7ENX » ?",
+      sevenX: "« Seven X »",
+      sevenPlusX: "« Seven plus X »",
+      hint: "Seule la prononciation change. NEXORA comprend les deux quand vous vous adressez à lui, ainsi que son propre nom : « Seven X, éteins la lumière » ou « NEXORA, la lumière est-elle allumée ? ».",
     },
   },
 };

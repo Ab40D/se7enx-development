@@ -1,5 +1,5 @@
 /**
- * Local, deterministic intent engine for "Talk to SE7ENX" (no network, no AI service).
+ * Local, deterministic intent engine for NEXORA (the SE7ENX assistant) (no network, no AI service).
  *
  * Understands English, French, Modern Standard Arabic and Algerian Darija (Arabic script and
  * common Latin-script spellings), including mixed-language messages. It only produces intents
@@ -9,6 +9,7 @@
  *   to / à / على / الى / ل  → absolute; anything else after an increase/decrease verb
  *   (by / de / بـ / بمقدار, or no preposition) → relative.
  */
+import { stripAddress } from "./identity";
 import type { Locale } from "@/lib/i18n/core";
 
 export type IntentKind =
@@ -488,7 +489,10 @@ export function detectLanguage(normalized: string, hint: Locale): Locale | null 
 // ------------------------------------------------------------------ parser
 
 export function parseIntent(text: string, hint: Locale = "en"): Intent {
-  const raw = text.trim();
+  // "Seven X, set the light to 40 %": drop the address first, so it is never read as the number 7
+  const original = text.trim();
+  const stripped = stripAddress(original).text;
+  const raw = /[?؟]$/.test(original) && !/[?؟]$/.test(stripped) ? `${stripped}?` : stripped;
   const base = normalizeMessage(raw);
   const lang = detectLanguage(base, hint);
   if (!base) return { kind: "unknown", lang };

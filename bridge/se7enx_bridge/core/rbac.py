@@ -39,7 +39,7 @@ PERMISSIONS: dict[str, str] = {
     "automation.run": "Run, enable and disable automations",
     "safety.stop": "Engage the emergency stop",
     "safety.release": "Release the emergency stop",
-    "assistant.use": "Use Talk to SE7ENX",
+    "assistant.use": "Use the NEXORA assistant",
     "audit.view": "Read the audit ledger",
     "user.manage": "Create users and invitations, change roles, issue password reset codes",
     "role.manage": "Change the permissions of roles",

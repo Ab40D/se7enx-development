@@ -6,6 +6,8 @@
  *    used, but it is flagged as a fallback so the UI can say so. Nothing is claimed otherwise.
  */
 import { LOCALE_META, stripBidi, type Locale } from "@/lib/i18n/core";
+import { useSettings } from "@/lib/state/settings";
+import { forSpeech } from "./identity";
 
 export interface VoicePick {
   voice: SpeechSynthesisVoice | null;
@@ -64,7 +66,8 @@ export async function speak(text: string, locale: Locale, handlers: SpeakHandler
   if (!pick.voice) return { outcome: "no-voice", pick };
   const synth = window.speechSynthesis;
   synth.cancel();
-  const utterance = new window.SpeechSynthesisUtterance(stripBidi(text));
+  // "SE7ENX" is said with the user's alias ("Seven X" / "Seven plus X"); "NEXORA" as a word
+  const utterance = new window.SpeechSynthesisUtterance(forSpeech(stripBidi(text), locale, useSettings.getState().voice.alias));
   utterance.voice = pick.voice;
   utterance.lang = pick.voice.lang;
   utterance.rate = 1;

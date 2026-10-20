@@ -101,7 +101,7 @@ export const en = {
       gesture: "gesture",
       voice: "voice",
       test: "test",
-      assistant: "Talk to SE7ENX",
+      assistant: "NEXORA",
     },
   },
   cmd: {
@@ -271,8 +271,8 @@ export const en = {
     },
   },
   assistant: {
-    title: "Talk to SE7ENX",
-    subtitle: "Write or speak in English, French, Arabic or Darija.",
+    title: "NEXORA",
+    subtitle: "Your SE7ENX assistant. Write or speak in English, French, Arabic or Darija.",
     placeholder: "Type a message…",
     send: "Send",
     micStart: "Speak",
@@ -313,7 +313,7 @@ export const en = {
       error: "The AI provider isn't available; the built-in assistant answered instead.",
     },
     reply: {
-      greeting: "Hi, I'm SE7ENX. How can I help with your light?",
+      greeting: "Hi, I'm NEXORA, your SE7ENX assistant. How can I help with your light?",
       turnedOn: "The light is on.",
       turnedOff: "The light is off.",
       turnedOnSim: "The light is on (simulation).",
@@ -670,7 +670,7 @@ export const en = {
     phrasesSub: "Filler words like “please” are ignored. Negations and other sentences are rejected.",
     switchOn: "Switch on",
     switchOff: "Switch off",
-    chatHint: "For natural sentences, brightness and Darija, use “Talk to SE7ENX” on the Experience tab.",
+    chatHint: "For natural sentences, brightness and Darija, ask NEXORA (Experience tab or the NEXORA button at the top).",
     target: "Voice controls: {name}",
     reason: {
       empty: "Nothing recognised.",
@@ -1154,7 +1154,7 @@ export const en = {
     automation_run: "Run automations",
     safety_stop: "Engage the emergency stop",
     safety_release: "Release the emergency stop",
-    assistant_use: "Use Talk to SE7ENX",
+    assistant_use: "Use the NEXORA assistant",
     audit_view: "Read the activity ledger",
     user_manage: "Manage users and invitations",
     role_manage: "Change role permissions",
@@ -1423,7 +1423,7 @@ export const en = {
       ui: "app",
       voice: "voice",
       gesture: "gesture",
-      assistant: "Talk to SE7ENX",
+      assistant: "NEXORA",
       automation: "automation",
       api: "API",
       cli: "hub console",
@@ -1697,6 +1697,17 @@ export const en = {
       registries: "Registries:",
       generic: "Shown as generic (read-only) because SE7ENX has no controls for these domains yet: {domains}.",
       noIssues: "No permission or registry issues.",
+    },
+  },
+  nexora: {
+    open: "Ask NEXORA",
+    close: "Close NEXORA",
+    description: "NEXORA acts on the device selected in the Smart Light Experience, through the same permissions and safety checks as every control. It never runs anything outside that.",
+    alias: {
+      label: "How should NEXORA say “SE7ENX”?",
+      sevenX: "“Seven X”",
+      sevenPlusX: "“Seven plus X”",
+      hint: "Only the pronunciation changes. NEXORA understands both when you address it, as well as its own name: “Seven X, turn off the light” or “NEXORA, is the light on?”.",
     },
   },
 } as const;

@@ -7,6 +7,7 @@
  * settings — is ignored. Voice can only ever produce "on" or "off" for the
  * already-configured light; it cannot change KNX connection settings.
  */
+import { stripAddress } from "@/lib/assistant/identity";
 import type { OnOff } from "@/lib/state/types";
 
 export type CommandLanguage = "en" | "fr" | "ar";
@@ -73,7 +74,7 @@ function stripArabicArticle(token: string): string {
 // ---------------------------------------------------------------- allowlists
 
 const EN_FILLERS = new Set([
-  "please", "now", "hey", "hi", "ok", "okay", "the", "a", "se7enx", "sevenx", "seven", "x",
+  "please", "now", "hey", "hi", "ok", "okay", "the", "a", "se7enx", "sevenx",
   "could", "can", "would", "will", "you", "kindly", "thanks", "thank",
 ]);
 const EN_NOUNS = ["light", "lights", "lamp"];
@@ -153,7 +154,8 @@ function canonicalFor(lang: CommandLanguage, transcript: string): { key: string;
  * others (recognizers sometimes return phrases in another language).
  */
 export function parseVoiceCommand(transcript: string, preferred: CommandLanguage = "en"): VoiceParseResult {
-  const raw = (transcript ?? "").trim();
+  // "NEXORA, light on" / "Seven X light off": the address is not part of the command
+  const raw = stripAddress((transcript ?? "").trim()).text;
   if (!raw) return { command: null, normalized: "", reason: "empty" };
   const totalWords = raw.split(/\s+/).length;
   if (totalWords > MAX_COMMAND_WORDS * 2) return { command: null, normalized: raw, reason: "too-long" };

@@ -61,6 +61,7 @@ services:
     environment:
       SE7ENX_SPEECH_MODEL: ${SE7ENX_SPEECH_MODEL:-base}
       SE7ENX_SPEECH_OFFLINE: ${SE7ENX_SPEECH_OFFLINE:-false}
+      SE7ENX_SPEECH_PROMPT: ${SE7ENX_SPEECH_PROMPT:-}
     volumes:
       - se7enx-speech-models:/models
     read_only: true

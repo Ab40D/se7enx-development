@@ -1,5 +1,5 @@
 /**
- * Pure reply logic for "Talk to SE7ENX": turns intents and pipeline outcomes into localized,
+ * Pure reply logic for NEXORA (the SE7ENX assistant): turns intents and pipeline outcomes into localized,
  * truthful replies. A reply never claims more than the outcome proves:
  *   confirmed → "The light is on." · accepted → "sent, not confirmed yet" · already → "already on"
  *   unknown/stale → "I don't know, I won't guess" · offline → explains why.

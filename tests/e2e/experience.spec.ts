@@ -1,6 +1,6 @@
 /**
  * Phase E journey: welcome intro, connection workspace, Smart Light Experience (simulation),
- * "Talk to SE7ENX" in four languages, right-to-left layout and the emergency stop.
+ * NEXORA (the SE7ENX assistant) in four languages, right-to-left layout and the emergency stop.
  * Everything here runs against the in-browser SIMULATION — no hub and no hardware.
  */
 import type { Page } from "@playwright/test";
@@ -104,7 +104,7 @@ test.describe("Smart Light Experience — simulation", () => {
     await expect(page.getByTestId("lamp-label")).toHaveText("SIMULATION · Off");
   });
 
-  test("Talk to SE7ENX understands English, French, Arabic and Darija and never guesses", async ({ page }) => {
+  test("NEXORA understands English, French, Arabic and Darija and never guesses", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("xp-explore").click();
 

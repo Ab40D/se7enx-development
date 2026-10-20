@@ -1,7 +1,7 @@
 "use client";
 /**
  * Smart Light Experience — the selected light ("target") and the single command pipeline used
- * by the experience UI, the Digital Twin, voice, gestures and "Talk to SE7ENX".
+ * by the experience UI, the Digital Twin, voice, gestures and NEXORA (the SE7ENX assistant).
  *
  * Targets:
  *  - "sim": a dimmable light simulated in the browser. It never touches the network.
