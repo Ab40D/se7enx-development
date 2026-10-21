@@ -49,6 +49,28 @@ Legend: ✅ verified · 🧪 verified against a fake only · ⬜ not tested (nee
 | Tunnelling TCP, KNX Secure, routing / multicast, discovery | ⬜ |
 | Real actuators (dimming curves, blind run times, status object behaviour, read flags) | ⬜ |
 
+## MQTT (added 2026-10-20/21)
+
+| Case | Status |
+| --- | --- |
+| Broker connect/auth, LWT, bad credentials reported and not retried | 🧪 (real Mosquitto 2.0, scripted peer) |
+| Switch/JSON light commands confirmed only by the device's state topic; PUBACK = delivered | 🧪 |
+| Discovery proposals (HA discovery, abbreviations, templates never executed), adopt | 🧪 |
+| JSON colour lights: rgb, xy→rgb, colour temperature (mireds and `color_temp_kelvin`), effects | 🧪 |
+| Real Zigbee2MQTT / Tasmota / ESPHome devices | ⬜ |
+
+## Lighting and Home dashboard (added 2026-10-21)
+
+| Case | Status |
+| --- | --- |
+| Light kind and controls from HA `supported_color_modes`, EFFECT bit + `effect_list`, `white` mode | 🧪 (fake HA) |
+| Colour / CT / effect / white confirmed only by reported state; mismatching colour never confirmed | 🧪 (fake HA, Mosquitto) |
+| Out-of-range CT and unknown effects refused before sending (422) | 🧪 |
+| 3D twin and card glow follow the reported colour only (pending/offline/off → no colour) | ✅ (unit + appliance E2E, simulated and fake-HA lights) |
+| Group control offers only common safe operations; per-device outcomes | ✅ (unit + appliance E2E) |
+| Real colour bulbs/strips (Hue, Zigbee via Z2M, Shelly RGBW, KNX colour actuators, Tuya) | ⬜ |
+| Shelly RGB/RGBW components, KNX colour DPTs, Tuya | ⬜ not implemented (see LIGHTING_AND_HOME.md §5) |
+
 ## Platform
 
 | Case | Status |
@@ -70,3 +92,4 @@ Legend: ✅ verified · 🧪 verified against a fake only · ⬜ not tested (nee
 3. Disconnect the device (power or network): SE7ENX must show offline and refuse commands.
 4. Activate **Stop all devices**: commands must be refused (HTTP 423) until resumed.
 5. Record model, firmware and results in this table.
+6. Colour lights: follow the step-by-step guide in [LIGHTING_AND_HOME.md §3](LIGHTING_AND_HOME.md#3-real-device-testing-guide-lights).

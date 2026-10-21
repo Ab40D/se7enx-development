@@ -37,6 +37,16 @@ what is not: [docs/HARDWARE_TEST_MATRIX.md](docs/HARDWARE_TEST_MATRIX.md) · Des
 
 ## Highlights
 
+* **Home dashboard** — the entry point after sign-in: every configured device as a card with its
+  reported state, key metric and a glow in the light's *reported* colour; lights-on / covers-open /
+  offline / alert summaries; favorites, recently used, optional rooms and categories; group control
+  that only offers operations every selected device supports. Rooms are optional (Devices → Rooms &
+  building); there is no separate Building section. See [docs/LIGHTING_AND_HOME.md](docs/LIGHTING_AND_HOME.md).
+* **Advanced lighting** — on/off, dimmable, tunable white, RGB, RGBW and RGB+CCT lights get exactly
+  the controls they support (colour wheel, Cool→Warm slider, white mode, effects, presets, custom
+  colours). The 3D lamp takes the colour the light **reported**, never the one requested.
+* **Integrations** — Home Assistant (every domain, live registries), MQTT (incl. Zigbee2MQTT-style
+  colour lights and discovery proposals), Shelly, KNX (xknx), Node-RED flows/webhooks, simulated demo devices.
 * **Instant simulation** — opens with an interactive 3D lamp; nothing to install. Simulation is labelled everywhere and never touches hardware.
 * **Real KNX** via the **SE7ENX Bridge** (Python + xknx, runs on your LAN) or via your existing **Home Assistant** KNX integration.
 * **Honest state** — *simulated*, *requested* and *confirmed* state are kept separate. A command is "confirmed" only when the KNX interface returned a positive `L_Data.con`; the lamp shows the device as ON/OFF only when the actuator's **status address** (or a read response) says so — otherwise it says `UNVERIFIED`.
@@ -77,6 +87,8 @@ Security: [docs/SECURITY.md](docs/SECURITY.md).
 | [docs/RESEARCH_AND_DECISIONS.md](docs/RESEARCH_AND_DECISIONS.md) | Developers, reviewers | Sources (dated), competitor/standards/library assessments, decision log |
 | [docs/INNOVATION_BACKLOG.md](docs/INNOVATION_BACKLOG.md) | Product, developers | 15 scored ideas with prior-art notes |
 | [docs/ENGINEERING_LOG.md](docs/ENGINEERING_LOG.md) | Developers | What was done, decided and verified, by date |
+| [docs/LIGHTING_AND_HOME.md](docs/LIGHTING_AND_HOME.md) | Users, installers, developers | Home dashboard, light kinds, honest colour confirmation, support per integration, real-device light tests, troubleshooting, what is not implemented (Shelly RGB, KNX colour, Tuya) |
+| [docs/AUDIT_2026-10-20.md](docs/AUDIT_2026-10-20.md) | Developers, reviewers | Architecture audit: real vs simulated, root causes, gap table |
 
 ## Privacy
 
@@ -248,15 +260,23 @@ egress): see [audit/README.md](audit/README.md).
 ## Limitations
 
 * One light per wizard session (the bridge API supports up to 16 lights per session).
-* DPT 1.001 and 5.001 only; no dimming slider/scenes.
+* KNX lights: switching (1.001), brightness (5.001) and relative dimming (3.007); blinds and sensors are
+  supported. **No KNX colour yet** (DPT 232.600/251.600/242.600/7.600 need verified group addresses first).
+* Shelly RGB/RGBW components and Tuya devices are not integrated yet (requirements in
+  [docs/LIGHTING_AND_HOME.md](docs/LIGHTING_AND_HOME.md#5-not-implemented-yet--requirements-no-placeholders-in-the-product)).
+* Colour/effect support for Home Assistant and MQTT lights was verified against protocol fakes and a real
+  Mosquitto broker, **not against physical colour lights**.
 * Gesture recognition depends on lighting, camera quality and device performance; it is a
   convenience input, not a safety function — manual control and the emergency stop remain primary.
 * Speech recognition availability, accuracy and privacy depend on the browser vendor.
 * Routing (multicast) cannot provide bus confirmation; non-admin Home Assistant users get no bus confirmation.
-* The bridge keeps sessions in memory — restarting it requires pairing again.
+* Account sessions are stored in SQLite and survive a hub restart; pairing-code sessions (clients paired
+  without an account) are kept in memory, so a hub restart requires pairing those clients again.
 * **Not verified on real KNX hardware or a real Home Assistant**; TCP tunnelling, KNX Secure and routing are implemented via xknx but untested.
 * After a read timeout or a KNX reconnect, "Device confirmed" can show a stale cached value ([SE7-02](SECURITY_AUDIT.md)).
-* The emergency stop applies to the current browser only; the bridge has no roles or kill switch ([SE7-04](SECURITY_AUDIT.md), [SE7-07](SECURITY_AUDIT.md)).
+* The header **Stop hands-free** button (or `Esc`) applies to the current browser; **Stop all devices**
+  (Devices) is enforced by the hub for every client. Earlier audit findings: [SE7-04](SECURITY_AUDIT.md),
+  [SE7-07](SECURITY_AUDIT.md).
 * Full list of known weaknesses: [SECURITY_AUDIT.md](SECURITY_AUDIT.md#4-findings-register).
 
 ## Project structure

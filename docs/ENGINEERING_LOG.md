@@ -160,3 +160,40 @@ Test numbers are only recorded when the suite was actually run.
     synthetic video).
 - **Not verified:** a real Home Assistant installation (all HA results above are against the FAKE HA,
   which implements HA's documented message shapes); real door locks, garage doors, valves or alarms.
+
+## 2026-10-20/21 — MQTT, Node-RED, advanced lighting, Home dashboard (final master prompt)
+
+- **MQTT** (`2de886c`): aiomqtt 2.5 (BSD-3) adapter with LWT, availability, discovery *proposals*
+  (templates never executed), redacted read-only topic inspector, commands only to configured
+  command topics (no retain), PUBACK = delivered, state topic = confirmation. Tests run against a
+  real Mosquitto broker with a scripted paho peer.
+- **Node-RED** (`326c77b`): trigger configured flow paths only (no redirects, sent once) and receive
+  token-protected webhooks (only a sha256 of the token stored) as events. API only; no UI yet.
+- **Lighting backend** (`edcc446`): `set_effect` / `set_white`; HA `lightKind` + `colorModes` from
+  `supported_color_modes`, effects only with the EFFECT bit *and* an `effect_list`, rgbw/rgbww
+  reported; MQTT JSON colour lights (colour, mireds, effects, xy→rgb); simulated light is now an
+  explicitly labelled RGB+CCT demo light; `RgbNear` confirmation (normalised to full brightness).
+  `f1ebc9a` adds `color_temp_kelvin` (kelvin-mode MQTT lights were misread as mireds; found while
+  verifying the abbreviations against HA core).
+- **Lighting UI** (`8f743bf`): light model (pure), colour wheel (one command per release/Enter),
+  Cool→Warm slider, white, effects, presets, custom colours; experience pipeline extended (single
+  command path; unsupported colour refused before the hub); 3D twin colour (globe, light, halo,
+  pool, new cone) from reported state only; "Confirmed device state" card with an honest live-feedback
+  pill (event stream open + device reports state); global focus rule fixed (it squared round controls).
+- **Home dashboard** (`30a8722`): image-1 layout, summaries from reliable state, favorites (account
+  preferences), recently used (hub `requestedAt`), rooms/categories, group mode (common safe ops,
+  per-device outcomes), details dialog, Add Device; Home is the default tab for signed-in users;
+  the Building tab was removed and lives under Devices → Rooms & building; mobile header no longer
+  squeezes the logo.
+- **Changed assertions (not removed):** `test_hub_core.py` compared the simulated light's reported
+  state for equality; it now checks on/brightness only (the light also reports its colour mode).
+  `devices.spec.ts` opened the removed Building tab twice; it now opens Devices → Rooms & building.
+- **Evidence (2026-10-21):** pytest 264 passed + 1 skipped (knxd absent); vitest 321/321; tsc and
+  eslint clean; appliance build OK; appliance Playwright 10 passed + 2 skipped (camera synthetic
+  video by design, hub speech service absent) — run twice against persisted hub state; default
+  Playwright 34 passed + 1 skipped + **1 failed** in the full run (`gesture-video`: MediaPipe did
+  not recognise "Victory" within 60 s while the hub/fake HA/Mosquitto were also running) and
+  **passed when re-run alone** — recorded as load-sensitive, not fixed.
+- **Not verified:** physical colour lights of any brand, a real Home Assistant, real Zigbee2MQTT,
+  phones (only Chromium mobile emulation), screen readers.
+

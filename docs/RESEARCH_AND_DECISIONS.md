@@ -116,6 +116,11 @@ rate limits, no unsafe retries) and evidence-graded (requested ≠ confirmed).
 | D-08 | 2026-10-18 | Matter via Home Assistant; direct matterjs-server adapter later | Adopted / Planned |
 | D-09 | 2026-10-18 | Guest = in-browser simulation, never a server session; the Core rejects unauthenticated access | Adopted |
 | D-10 | 2026-10-18 | Monochrome design system (grayscale + semantic state colours only); logo untouched | Planned (M2) |
+| D-11 | 2026-10-21 | Light controls come only from integration data (HA colour modes/feature bits, MQTT discovery flags); never assume RGB | Adopted |
+| D-12 | 2026-10-21 | Colour "confirmed" = reported colour within tolerance after normalising to full brightness; the twin draws reported colour only | Adopted |
+| D-13 | 2026-10-21 | Group control = intersection of commands, sensitive commands never grouped, ranges/effects intersected | Adopted |
+| D-14 | 2026-10-21 | Home dashboard is the entry point; no standalone Building navigation (rooms optional, under Devices) | Adopted |
+| D-15 | 2026-10-21 | KNX colour only after GA mapping + verification; Shelly RGB only when the component exists; Tuya local/cloud labelled, not yet integrated | Planned |
 
 ### 2026-10-20 — Home Assistant: official API surface (checked in HA core source, `dev` branch)
 
@@ -139,3 +144,27 @@ rate limits, no unsafe retries) and evidence-graded (requested ≠ confirmed).
 - **Decision:** security-sensitive commands are never accepted from voice, gestures or the assistant.
   HA's own Assist also requires explicitly exposing locks and similar entities; SE7ENX goes further
   and refuses them outright from those sources.
+
+### 2026-10-21 — Lighting, MQTT colour lights, KNX colour, Shelly RGBW, Tuya (checked online)
+
+- **HA light entity** (contributors.home-assistant.io/core/entities/light): every light sets
+  `supported_color_modes`; `onoff`/`brightness` must be the only mode; `white` is a `turn_on`
+  parameter valid only together with a colour mode; colour attributes are only present for the
+  current `color_mode`; `effect_list` requires the EFFECT feature and `effect` is `"off"` when no
+  effect runs; in RGB modes brightness is also folded into the colour (→ D-12 normalisation);
+  defaults `min/max_color_temp_kelvin` 2000/6535.
+- **HA MQTT abbreviations** (home-assistant/core `components/mqtt/abbreviations.py`): `sup_clrm`,
+  `clrm`, `fx_list`, `min_mirs`/`max_mirs`, and kelvin mode `clr_temp_k` with `min_k`/`max_k`
+  → led to commit `f1ebc9a`. HA's JSON light state carries `color` with r/g/b and/or x/y and h/s.
+- **xknx Light** (xknx.io/light): RGB DPT 232.600, RGBW DPT 251.600, xyY DPT 242.600, hue 5.003 /
+  saturation 5.001, relative tunable white 5.001, absolute colour temperature DPT 7.600 or 9, each
+  with a separate `_state` address; defaults 2700–6000 K. Basis for the planned KNX colour mapping.
+- **Shelly Gen2+** (shelly-api-docs.shelly.cloud, RGBW component; Plus RGBW PM): `RGBW.Set`
+  (`on`, `brightness` 1–100, `rgb` [r,g,b] 0–255, `white` 0–255, `transition_duration`), status
+  `output/rgb/brightness/white`; the Plus RGBW PM exposes `rgb:0` or `rgbw:0` only in the rgb/rgbw
+  profile (light profile = 4 dimmers). Capability detection must follow the component list.
+- **Tuya local** (github.com/jasonacox/tinytuya, PyPI: MIT): protocols 3.1–3.5; control always
+  needs the 16-character local key, fetched once via a Tuya IoT Platform cloud project and changed
+  on re-pairing; 3.4/3.5 negotiate a session key; synchronous sockets (would need an executor in the
+  async hub). → "local" Tuya still has a one-time cloud dependency; documented, not integrated.
+
