@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Download, Home, OctagonX, Plus, Radio, RefreshCw, ShieldCheck } from "lucide-react";
+import { Boxes, Building2, ChevronDown, Download, Home, OctagonX, Plus, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader } from "@/components/ui/primitives";
@@ -13,6 +13,8 @@ import { useCommissioning } from "@/lib/hub/commissioning-store";
 import { APPLIANCE, hubClient, useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useUi } from "@/lib/state/ui-store";
+import { cn } from "@/lib/utils";
+import { BuildingPanel } from "@/components/building/building-panel";
 import { AddDeviceDialog } from "./add-device-dialog";
 import { KnxChainCard } from "./commissioning";
 import { DeviceCard } from "./device-card";
@@ -82,9 +84,42 @@ function IntegrationChip({ i, now }: { i: IntegrationStatus; now: number }) {
   );
 }
 
+/** Rooms & building: optional organisation (floors, rooms, placement). Devices never require a room. */
+function RoomsSection() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="rooms-section"
+        data-testid="rooms-toggle"
+        className="flex w-full items-center justify-between gap-3 p-4 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <span className="flex items-center gap-3">
+          <Building2 className="h-4 w-4 text-ink-300" aria-hidden />
+          <span>
+            <span className="block text-sm font-semibold text-ink-50">{t("home.rooms")}</span>
+            <span className="block text-xs text-ink-300">{t("home.roomsHint")}</span>
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 text-ink-300 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open ? (
+        <div id="rooms-section" className="p-4 pt-0">
+          <BuildingPanel />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 export function DevicesPanel() {
   const { status, error, order, devices, integrations, persistent, safety, connect, setSafety } = useHub();
   const canViewIntegrations = useCan("integration.view");
+  const canBuilding = useCan("building.view");
   const showExplorer = canViewIntegrations && integrations.some((i) => i.name === "homeassistant" && i.state !== "not_configured");
   const { t } = useT();
   const now = useNow(5000);
@@ -205,6 +240,7 @@ export function DevicesPanel() {
         </Card>
       ) : null}
       {integrations.some((i) => i.name === "knx") ? <KnxChainCard /> : null}
+      {canBuilding ? <RoomsSection /> : null}
       <AddDeviceDialog open={adding} onOpenChange={setAdding} />
     </div>
   );

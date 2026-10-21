@@ -1,16 +1,16 @@
 "use client";
 
-import { Boxes, Building2, Cable, History, Lightbulb, Mic, ScrollText, Settings, SlidersHorizontal, Hand } from "lucide-react";
+import { Boxes, Cable, History, House, Lightbulb, Mic, ScrollText, Settings, SlidersHorizontal, Hand } from "lucide-react";
 import { Direction } from "radix-ui";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ActivityPanel } from "@/components/activity/activity-panel";
 import { AuthBoot, AuthDialog, AuthGate, GuestBanner } from "@/components/auth/auth-gate";
-import { BuildingPanel } from "@/components/building/building-panel";
 import { ConnectWorkspace } from "@/components/experience/connect-workspace";
 import { CameraRuntime } from "@/components/gesture/camera-runtime";
 import { ExperiencePanel } from "@/components/experience/experience-panel";
 import { WelcomeIntro } from "@/components/experience/welcome-intro";
 import { Header } from "@/components/header";
+import { HomeDashboard } from "@/components/home/home-dashboard";
 import { DevicesPanel } from "@/components/hub/devices-panel";
 import { LampStage } from "@/components/lamp/lamp-stage";
 import { ControlPanel } from "@/components/panels/control-panel";
@@ -28,6 +28,7 @@ import { useGestureStore } from "@/lib/gesture/gesture-store";
 import { I18nDocumentSync, useT } from "@/lib/i18n";
 import { useAppStore } from "@/lib/state/store";
 import { initIntro, useUi, type PanelTab } from "@/lib/state/ui-store";
+import { cn } from "@/lib/utils";
 import { initVoiceSupport, stopListening, useVoiceStore } from "@/lib/voice/voice-controller";
 
 export function AppShell() {
@@ -41,13 +42,26 @@ export function AppShell() {
   const { t, dir } = useT();
   const signedIn = useAuth((s) => s.status === "signed_in");
   const perms = useAuth((s) => s.me?.permissions);
-  const canBuilding = signedIn && (perms?.includes("building.view") ?? false);
   const canAudit = signedIn && (perms?.includes("audit.view") ?? false);
+  const wide = tab === "home";
 
   // Account workspaces disappear on sign-out: fall back to the experience view.
   useEffect(() => {
-    if ((tab === "building" && !canBuilding) || (tab === "activity" && !canAudit) || (tab === "settings" && !signedIn)) setTab("experience");
-  }, [tab, canBuilding, canAudit, signedIn, setTab]);
+    if ((tab === "activity" && !canAudit) || (tab === "settings" && !signedIn)) setTab("experience");
+  }, [tab, canAudit, signedIn, setTab]);
+
+  // The home dashboard is the entry point for signed-in users (once per sign-in; guests keep the experience).
+  const homeShown = useRef(false);
+  useEffect(() => {
+    if (!signedIn) {
+      homeShown.current = false;
+      return;
+    }
+    if (!homeShown.current) {
+      homeShown.current = true;
+      if (useUi.getState().tab === "experience") setTab("home");
+    }
+  }, [signedIn, setTab]);
 
   useEffect(() => {
     initVoiceSupport();
@@ -102,15 +116,21 @@ export function AppShell() {
         </a>
         <Header />
         <GuestBanner />
-        <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(360px,1fr)] lg:gap-5">
-          <div className="space-y-3 lg:sticky lg:top-[4.5rem] lg:self-start">
-            <LampStage />
-            <StateStrip />
-          </div>
+        <main className={cn("mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-4 sm:px-5 lg:gap-5", !wide && "lg:grid-cols-[minmax(0,1.45fr)_minmax(360px,1fr)]")}>
+          {wide ? null : (
+            <div className="space-y-3 lg:sticky lg:top-[4.5rem] lg:self-start">
+              <LampStage />
+              <StateStrip />
+            </div>
+          )}
 
           <div id="controls" className="min-w-0">
             <Tabs value={tab} onValueChange={(v) => setTab(v as PanelTab)} className="space-y-4">
               <TabsList className="sticky top-[3.75rem] z-30 lg:static">
+                <TabsTrigger value="home">
+                  <House className="h-4 w-4" aria-hidden />
+                  {t("home.tab")}
+                </TabsTrigger>
                 <TabsTrigger
                   value="experience"
                   badge={chatListening ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" aria-label={t("tabs.listening")} /> : null}
@@ -118,12 +138,6 @@ export function AppShell() {
                   <Lightbulb className="h-4 w-4" aria-hidden />
                   {t("tabs.experience")}
                 </TabsTrigger>
-                {canBuilding ? (
-                  <TabsTrigger value="building">
-                    <Building2 className="h-4 w-4" aria-hidden />
-                    {t("tabs.building")}
-                  </TabsTrigger>
-                ) : null}
                 <TabsTrigger value="connect">
                   <Cable className="h-4 w-4" aria-hidden />
                   {t("tabs.connect")}
@@ -168,6 +182,9 @@ export function AppShell() {
                   {t("tabs.control")}
                 </TabsTrigger>
               </TabsList>
+              <TabsContent value="home">
+                <HomeDashboard />
+              </TabsContent>
               <TabsContent value="experience">
                 <ExperiencePanel />
               </TabsContent>
@@ -189,7 +206,6 @@ export function AppShell() {
               <TabsContent value="history">
                 <HistoryPanel />
               </TabsContent>
-              <TabsContent value="building">{canBuilding ? <BuildingPanel /> : null}</TabsContent>
               <TabsContent value="activity">{canAudit ? <ActivityPanel /> : null}</TabsContent>
               <TabsContent value="settings">{signedIn ? <SettingsPanel /> : null}</TabsContent>
             </Tabs>

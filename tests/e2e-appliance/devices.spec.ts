@@ -149,7 +149,9 @@ test("appliance: building from a template, device placement, user with a one-tim
   await signInOwner(page);
 
   // building model: template → rooms; place the simulated living light in the Living room
-  await page.getByRole("tab", { name: /Building/ }).click();
+  // no standalone Building tab: rooms & building are an optional section of Devices
+  await page.getByRole("tab", { name: "Devices" }).click();
+  await page.getByTestId("rooms-toggle").click();
   const panel = page.getByTestId("building-panel");
   await expect(panel).toBeVisible();
   // wait until the building model has loaded (empty state or existing rooms) before deciding
@@ -190,7 +192,8 @@ test("appliance: building from a template, device placement, user with a one-tim
   await expect(page.getByTestId("account-menu")).toBeVisible();
 
   // technician: building is read-only, no user management, devices can be operated
-  await page.getByRole("tab", { name: /Building/ }).click();
+  await page.getByRole("tab", { name: "Devices" }).click();
+  await page.getByTestId("rooms-toggle").click();
   await expect(page.getByText(/Changing it needs the/)).toBeVisible();
   await expect(page.getByTestId("place-sim-living-light")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add room" })).toHaveCount(0);

@@ -44,8 +44,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/75 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-3 py-2.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="mx-auto flex max-w-[1440px] items-center gap-2 px-2 py-2.5 sm:gap-3 sm:px-5">
+        {/* the logo never shrinks (no distortion); the controls make room on narrow screens instead */}
+        <div className="flex shrink-0 items-center gap-2.5">
           <LogoMark />
           <div className="min-w-0 leading-tight">
             <span dir="ltr">
@@ -55,7 +56,7 @@ export function Header() {
           </div>
         </div>
 
-        <div className="ms-auto flex items-center gap-2 sm:gap-3">
+        <div className="ms-auto flex min-w-0 items-center gap-1 sm:gap-3">
           {/* always-visible, honest status: the selected light (experience) or the legacy mode */}
           <div className="hidden items-center gap-2 md:flex" aria-live="polite">
             {target ? (
@@ -79,7 +80,7 @@ export function Header() {
             )}
           </div>
           <Badge tone={target ? (targetSim ? "sim" : "accent") : badge.tone} className="md:hidden" dot>
-            {t((target ? targetSim : mode === "simulation") ? "header.short.sim" : "header.short.live")}
+            <span className="sr-only min-[400px]:not-sr-only">{t((target ? targetSim : mode === "simulation") ? "header.short.sim" : "header.short.live")}</span>
           </Badge>
 
           <NexoraLauncher />

@@ -11,33 +11,20 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Checkbox, Input } from "@/components/ui/primitives";
 import { describeError } from "@/lib/adapters/types";
-import { useAuth, useCan } from "@/lib/core/auth-store";
+import { useCan } from "@/lib/core/auth-store";
 import type { HaCatalogEntity, HaDiagnostics, HubCommand, HubDevice } from "@/lib/hub/contract";
-import { DEFAULT_FILTERS, facets, favoriteKey, filterAndSort, toggleFavorite, type ExplorerFilters } from "@/lib/hub/entity-model";
+import { DEFAULT_FILTERS, facets, favoriteKey, filterAndSort, type ExplorerFilters } from "@/lib/hub/entity-model";
 import { describeReported } from "@/lib/hub/format";
 import { hubClient, useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useFavorites } from "@/lib/hub/use-favorites";
 import { EntityControls } from "./entity-controls";
 
 const PAGE = 60;
 const AVAILABILITY_TONE = { available: "ok", unavailable: "warn", disabled: "neutral", not_loaded: "danger" } as const;
 const KNOWN_AVAILABILITY = new Set(Object.keys(AVAILABILITY_TONE));
 
-function useFavorites(): [Set<string>, (key: string) => void] {
-  const me = useAuth((s) => s.me);
-  const update = useAuth((s) => s.updatePreferences);
-  const [local, setLocal] = useState<string[]>([]);
-  const stored = me?.preferences.favorites;
-  const list = useMemo(() => (me ? (stored ?? []) : local), [me, stored, local]);
-  const set = useMemo(() => new Set(list), [list]);
-  const toggle = (key: string) => {
-    const next = toggleFavorite(list, key);
-    if (me) void update({ favorites: next });
-    else setLocal(next); // paired/legacy session without an account: this browser tab only
-  };
-  return [set, toggle];
-}
 
 function domainLabel(t: (k: MessageKey) => string, domain: string): string {
   const key = `ha.domain.${domain}` as MessageKey;

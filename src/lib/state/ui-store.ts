@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 
-export type PanelTab = "experience" | "connect" | "control" | "gesture" | "voice" | "history" | "devices" | "building" | "activity" | "settings";
+/** No standalone "building" tab: rooms & building live inside Devices (optional, never forced). */
+export type PanelTab = "home" | "experience" | "connect" | "control" | "gesture" | "voice" | "history" | "devices" | "activity" | "settings";
 export type AuthDialogView = "signin" | "register" | "reset";
 
 /** localStorage key remembering that the welcome intro was seen (first visit only, Replay any time). */

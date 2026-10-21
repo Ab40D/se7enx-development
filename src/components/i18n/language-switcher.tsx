@@ -18,10 +18,11 @@ export function LanguageSwitcher({ className }: { className?: string }) {
         onChange={(e) => {
           if (isLocale(e.target.value)) setLocale(e.target.value);
         }}
-        className="h-8 appearance-none rounded-lg border border-ink-600 bg-ink-900/80 pe-2 ps-7 text-xs text-ink-100 hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        // icon-only on narrow screens (the label stays available to assistive technology)
+        className="h-8 w-8 appearance-none rounded-lg border border-ink-600 bg-ink-900/80 ps-7 text-xs text-transparent hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-auto sm:pe-2 sm:text-ink-100"
       >
         {LOCALES.map((l) => (
-          <option key={l} value={l} lang={LOCALE_META[l].htmlLang} dir={LOCALE_META[l].dir}>
+          <option key={l} value={l} lang={LOCALE_META[l].htmlLang} dir={LOCALE_META[l].dir} className="bg-ink-900 text-ink-100">
             {LOCALE_META[l].native}
           </option>
         ))}
