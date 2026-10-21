@@ -20,6 +20,10 @@ export function CommitSlider({
   max = 100,
   step = 1,
   hideHeader = false,
+  inverted = false,
+  trackBackground,
+  hideRange = false,
+  testId,
 }: {
   id: string;
   label: string;
@@ -32,6 +36,12 @@ export function CommitSlider({
   max?: number;
   step?: number;
   hideHeader?: boolean;
+  /** max on the start side (e.g. colour temperature: Cool on the left, Warm on the right) */
+  inverted?: boolean;
+  /** CSS background of the track (e.g. a cool-to-warm gradient) */
+  trackBackground?: string;
+  hideRange?: boolean;
+  testId?: string;
 }) {
   const [local, setLocal] = useState<number | null>(null);
   const shown = local ?? value;
@@ -53,15 +63,17 @@ export function CommitSlider({
         max={max}
         step={step}
         dir={dir}
+        inverted={inverted}
         disabled={disabled}
+        data-testid={testId}
         onValueChange={(v) => v[0] !== undefined && setLocal(v[0])}
         onValueCommit={(v) => {
           if (v[0] !== undefined) onCommit(v[0]);
           setLocal(null);
         }}
       >
-        <RSlider.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-ink-600">
-          <RSlider.Range className="absolute h-full rounded-full bg-gradient-to-r from-accent-blue to-accent" />
+        <RSlider.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-ink-600" style={trackBackground ? { background: trackBackground } : undefined}>
+          <RSlider.Range className={cn("absolute h-full rounded-full bg-gradient-to-r from-accent-blue to-accent", hideRange && "opacity-0")} />
         </RSlider.Track>
         <RSlider.Thumb
           aria-label={label}

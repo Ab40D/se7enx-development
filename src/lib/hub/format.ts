@@ -5,6 +5,7 @@
 import { formatPercent, type Locale } from "@/lib/i18n/core";
 import { translate } from "@/lib/i18n";
 import type { DeviceType } from "./contract";
+import { colorName, isRgb, reportedLook } from "./light-model";
 
 /** Device id from a display name: lowercase slug, unique among existing ids. */
 export function slugifyId(name: string, existing: Iterable<string> = []): string {
@@ -55,8 +56,19 @@ export function describeReported(type: DeviceType, reported: Record<string, unkn
   if (typeof reported.on === "boolean" && type !== "climate" && type !== "media_player" && type !== "water_heater") out.push(translate(locale, reported.on ? "hub.state.on" : "hub.state.off"));
   const brightness = num(reported.brightness);
   if (brightness !== null && type === "light") out.push(formatPercent(brightness, locale));
-  const kelvin = num(reported.colorTempK);
-  if (kelvin !== null) out.push(`${kelvin} K`);
+  if (type === "light") {
+    // colour details follow the REPORTED colour mode (a light in colour mode may still carry a stale kelvin)
+    if (reported.on === true) {
+      const look = reportedLook(reported);
+      if (look.mode === "color" && look.rgb) out.push(translate(locale, `lighting.color.${colorName(look.rgb)}`));
+      else if (look.mode === "ct" && look.kelvin) out.push(`${look.kelvin} K`);
+      else if (look.mode === "white") out.push(translate(locale, "lighting.mode.white"));
+      if (look.effect) out.push(look.effect);
+    }
+  } else {
+    const kelvin = num(reported.colorTempK);
+    if (kelvin !== null) out.push(`${kelvin} K`);
+  }
   const position = num(reported.position);
   if (position !== null) out.push(translate(locale, "hub.state.open", { value: formatPercent(position, locale) }));
   else if (str("coverState")) out.push(stateWord(locale, "coverState", str("coverState")!));
@@ -125,6 +137,9 @@ export function describeRequested(requested: Record<string, unknown> | null, loc
   for (const key of ["hvacMode", "presetMode", "mode", "option", "source", "lockState", "playback", "alarmState", "coverState", "valveState"] as const) {
     if (typeof requested[key] === "string") parts.push(requested[key] as string);
   }
+  if (isRgb(requested.rgb)) parts.push(translate(locale, `lighting.color.${colorName(requested.rgb)}`));
+  if (typeof requested.effect === "string") parts.push(requested.effect);
+  if (requested.colorMode === "white") parts.push(translate(locale, "lighting.mode.white"));
   if (typeof requested.oscillating === "boolean") parts.push(translate(locale, requested.oscillating ? "hub.state.oscillating" : "hub.state.notOscillating"));
   if (typeof requested.muted === "boolean") parts.push(translate(locale, requested.muted ? "hub.state.muted" : "hub.state.unmuted"));
   return parts.length ? parts.join(", ") : null;

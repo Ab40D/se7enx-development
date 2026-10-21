@@ -7,22 +7,23 @@ import { cn } from "@/lib/utils";
  */
 export function LampFallback({ view, className }: { view: LampView; className?: string }) {
   const g = view.lit ? view.intensity : 0;
+  const tint = view.color ?? "#ffc98a";
   const ring = view.pending !== null || view.feedbackMissing;
   return (
     <svg viewBox="0 0 400 420" className={cn("h-full w-full", className)} role="presentation" aria-hidden>
       <defs>
         <radialGradient id="fb-globe" cx="50%" cy="45%" r="55%">
           <stop offset="0" stopColor="#fff3df" stopOpacity={0.15 + g * 0.85} />
-          <stop offset="0.45" stopColor="#ffc98a" stopOpacity={0.08 + g * 0.6} />
+          <stop offset="0.45" stopColor={tint} stopOpacity={0.08 + g * 0.6} />
           <stop offset="1" stopColor="#8aa0b6" stopOpacity={0.12} />
         </radialGradient>
         <radialGradient id="fb-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#ffd6a0" stopOpacity={0.55 * g} />
-          <stop offset="1" stopColor="#ffd6a0" stopOpacity={0} />
+          <stop offset="0" stopColor={tint} stopOpacity={0.55 * g} />
+          <stop offset="1" stopColor={tint} stopOpacity={0} />
         </radialGradient>
         <radialGradient id="fb-pool" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#ffcf99" stopOpacity={0.35 * g} />
-          <stop offset="1" stopColor="#ffcf99" stopOpacity={0} />
+          <stop offset="0" stopColor={tint} stopOpacity={0.35 * g} />
+          <stop offset="1" stopColor={tint} stopOpacity={0} />
         </radialGradient>
         <linearGradient id="fb-cap" x1="0" x2="1">
           <stop offset="0" stopColor="#151a21" />
@@ -31,6 +32,7 @@ export function LampFallback({ view, className }: { view: LampView; className?: 
         </linearGradient>
       </defs>
       <ellipse cx="200" cy="395" rx="150" ry="18" fill="url(#fb-pool)" style={{ transition: "all 600ms ease" }} />
+      <path d="M150 300 L250 300 L330 392 L70 392 Z" fill={tint} opacity={0.14 * g} style={{ transition: "all 600ms ease" }} data-testid="fallback-cone" />
       <rect x="170" y="0" width="60" height="8" rx="3" fill="#1a2029" />
       <line x1="200" y1="8" x2="200" y2="120" stroke="#0d1015" strokeWidth="3" />
       <circle cx="200" cy="215" r="150" fill="url(#fb-halo)" style={{ transition: "all 600ms ease" }} />

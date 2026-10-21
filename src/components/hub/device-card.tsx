@@ -5,18 +5,21 @@ import { useState } from "react";
 import { CommissioningDialog, VerificationBadge } from "@/components/hub/commissioning";
 import { Button } from "@/components/ui/button";
 import { EntityControls } from "./entity-controls";
+import { LightPanel } from "./light-panel";
 import { Badge, Callout, Checkbox } from "@/components/ui/primitives";
 import type { HubDevice } from "@/lib/hub/contract";
 import { errorCategory } from "@/lib/experience/errors";
 import { describeReported, describeRequested, relativeTime } from "@/lib/hub/format";
 import { useCommissioning } from "@/lib/hub/commissioning-store";
 import { useHub } from "@/lib/hub/hub-store";
+import { hasColourControls, lightFeatures, reportedLook } from "@/lib/hub/light-model";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const CONNECTION_TONE = { online: "ok", offline: "danger", unauthorized: "danger", unavailable: "warn", error: "danger", unknown: "neutral" } as const;
 
-export function DeviceCard({ device, now }: { device: HubDevice; now: number }) {
+/** `rich`: the device details dialog — lights get the full colour panel (wheel, CT, effects, presets). */
+export function DeviceCard({ device, now, rich = false }: { device: HubDevice; now: number; rich?: boolean }) {
   const { t, locale } = useT();
   const command = useHub((s) => s.command);
   const patch = useHub((s) => s.patch);
@@ -36,6 +39,11 @@ export function DeviceCard({ device, now }: { device: HubDevice; now: number }) 
   const real = !device.simulated;
   const controlsDisabled = busy || !device.controlAllowed;
   const readOnly = device.commands.length === 0;
+  const features = lightFeatures(device);
+  const richLight = rich && device.type === "light" && hasColourControls(features);
+  // colour look only from reliable reported state (online, nothing pending); simulated is always reliable
+  const reliable = device.simulated || (device.connection.status === "online" && !device.state.pending);
+  const look = reliable && typeof rep.on === "boolean" ? reportedLook(rep) : null;
 
   async function guarded(fn: () => Promise<void>) {
     setActionError(null);
@@ -123,7 +131,21 @@ export function DeviceCard({ device, now }: { device: HubDevice; now: number }) 
             unit={typeof device.meta.unit === "string" ? device.meta.unit : null}
             disabled={controlsDisabled}
             onCommand={(c, params, opts) => void command(device.id, c, params, "manual", opts)}
+            hideColour={richLight}
           />
+          {richLight ? (
+            <div className="rounded-2xl border border-ink-700 bg-ink-900/40 p-4">
+              <LightPanel
+                idBase={`dlg-${device.id}`}
+                features={features}
+                look={look}
+                disabled={controlsDisabled}
+                showBrightness={false}
+                showPower={false}
+                onCommand={(c, params) => void command(device.id, c, params, "manual")}
+              />
+            </div>
+          ) : null}
         </div>
       )}
 

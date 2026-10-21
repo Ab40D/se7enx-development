@@ -9,7 +9,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommitSlider } from "@/components/ui/commit-slider";
 import { Badge, Callout, Card } from "@/components/ui/primitives";
-import { useExperience, useTarget, type Execution, type ExperienceCommand, type TargetSnapshot } from "@/lib/experience/store";
+import { experienceCommandFor, useExperience, useTarget, type Execution, type ExperienceCommand, type TargetSnapshot } from "@/lib/experience/store";
+import { hasColourControls, rgbToHex } from "@/lib/hub/light-model";
+import { LightPanel, requestedSwatch } from "@/components/hub/light-panel";
+import { commandLabel, describeLight } from "@/lib/experience/labels";
 import { useHub } from "@/lib/hub/hub-store";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useUi } from "@/lib/state/ui-store";
@@ -25,22 +28,15 @@ const TONE_TEXT = { accent: "text-accent", ok: "text-ok", warn: "text-warn", dan
 
 function useCommandLabel() {
   const { t, pct } = useT();
-  return (c: ExperienceCommand) => {
-    switch (c.kind) {
-      case "set_brightness":
-        return t("cmd.set_brightness", { value: pct(c.value) });
-      case "adjust_brightness":
-        return c.delta >= 0 ? t("cmd.brighter", { value: pct(c.delta) }) : t("cmd.dimmer", { value: pct(-c.delta) });
-      default:
-        return t(`cmd.${c.kind}`);
-    }
-  };
+  return (c: ExperienceCommand) => commandLabel(c, t, pct);
 }
 
 export function ExecutionStatus({ exec, className }: { exec: Execution | null; className?: string }) {
-  const { t } = useT();
+  const { t, pct } = useT();
   const label = useCommandLabel();
   if (!exec) return <p className={cn("text-xs text-ink-400", className)}>{t("exec.none")}</p>;
+  const requested = exec.requested ? describeLight(exec.requested, t, pct) : null;
+  const swatch = requestedSwatch(exec.requested);
   const view = EXEC_VIEW[exec.state];
   const Icon = view.icon;
   return (
@@ -59,6 +55,13 @@ export function ExecutionStatus({ exec, className }: { exec: Execution | null; c
       <p className="text-xs text-ink-300">
         {label(exec.command)} · {t("exec.via", { source: t(`exec.source.${exec.source}`) })}
       </p>
+      {requested ? (
+        <p className="flex items-center gap-2 text-xs text-ink-200" data-testid="exec-requested">
+          {swatch ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full ring-1 ring-ink-500" style={{ backgroundColor: swatch }} /> : null}
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-400">{t("lighting.requested")}</span>
+          <span dir="auto">{requested}</span>
+        </p>
+      ) : null}
       {exec.error && exec.state !== "already" ? (
         <div className="pt-1 text-xs">
           <p className="text-ink-100">{t(`errors.${exec.error}.message`)}</p>
@@ -95,6 +98,11 @@ function TargetHeader({ target }: { target: TargetSnapshot }) {
         <h2 className="mt-1 truncate text-lg font-semibold text-ink-50" dir="auto" data-testid="target-name">
           {target.name}
         </h2>
+        {target.model ? (
+          <p className="mt-0.5 truncate font-mono text-[11px] text-ink-400" dir="ltr" data-testid="target-model">
+            {target.model}
+          </p>
+        ) : null}
         <p className="mt-0.5 text-xs text-ink-300">
           {t("experience.provider")}: <span className="text-ink-100">{t(providerKey(target))}</span>
           {conn ? (
@@ -112,6 +120,8 @@ function TargetHeader({ target }: { target: TargetSnapshot }) {
       ) : (
         <Badge tone="accent" dot className="shrink-0 text-xs">
           <span data-testid="hw-badge">{t("badge.real")}</span>
+          <span aria-hidden>•</span>
+          <span>{t(providerKey(target))}</span>
         </Badge>
       )}
     </div>
@@ -180,6 +190,46 @@ function BrightnessControl({ target, disabled, run }: { target: TargetSnapshot; 
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** What the device itself reported (never the requested value) and whether live feedback is flowing. */
+function ConfirmedState({ target }: { target: TargetSnapshot }) {
+  const { t, pct } = useT();
+  const live = useHub((s) => s.live);
+  const state = target.state;
+  const look = target.look;
+  const stateText = state ? t(state.on ? "light.on" : "light.off") : null;
+  const color = look && state?.on ? rgbToHex(look.display) : null;
+  const detail = state ? describeLight({ on: state.on, brightness: state.brightness, rgb: look?.rgb, kelvin: look?.kelvin, effect: look?.effect, mode: look?.mode }, t, pct) : null;
+  const feedback = target.simulated ? null : live && target.hasFeedback;
+  return (
+    <div className="space-y-1.5 rounded-xl border border-ink-700 bg-ink-900/60 p-3" data-testid="confirmed-state" data-color={color ?? ""} role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-400">{t("lighting.confirmedState")}</p>
+        {feedback === null ? null : (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+              feedback ? "border-ok/40 text-ok" : "border-warn/40 text-warn",
+            )}
+            data-testid="realtime-pill"
+          >
+            <span className={cn("h-1.5 w-1.5 rounded-full", feedback ? "bg-ok" : "bg-warn")} aria-hidden />
+            {feedback ? t("lighting.realtime") : t("lighting.noRealtime")}
+          </span>
+        )}
+      </div>
+      <p className="text-sm font-medium text-ink-50">
+        {stateText ? (target.simulated ? t("lighting.simulatedBy", { state: stateText }) : t("lighting.reportedBy", { state: stateText })) : t("lighting.notReported")}
+      </p>
+      {detail && state?.on ? (
+        <p className="flex items-center gap-2 text-xs text-ink-200">
+          {color ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full ring-1 ring-ink-500" style={{ backgroundColor: color, boxShadow: `0 0 10px ${color}` }} /> : null}
+          <span dir="auto">{detail}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -292,7 +342,28 @@ export function ExperiencePanel() {
           </p>
         )}
 
-        <ExecutionStatus exec={exec} />
+        {target.kind === "hub" && hasColourControls(target.features) ? (
+          <div className="rounded-2xl border border-ink-700 bg-ink-900/40 p-4">
+            <LightPanel
+              idBase={`xp-${target.id}`}
+              features={target.features}
+              look={target.look}
+              disabled={disabled}
+              requestedRgb={exec && (exec.state === "pending" || exec.state === "executing") ? (exec.requested?.rgb ?? null) : null}
+              showBrightness={false}
+              showPower={false}
+              onCommand={(c, p) => {
+                const cmd = experienceCommandFor(c, p);
+                if (cmd) run(cmd);
+              }}
+            />
+          </div>
+        ) : null}
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ExecutionStatus exec={exec} />
+          <ConfirmedState target={target} />
+        </div>
         <p className="text-[11px] leading-relaxed text-ink-400">{t("experience.twinHint")}</p>
 
         <div className="flex flex-wrap gap-2 border-t border-ink-800 pt-3">

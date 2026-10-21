@@ -17,12 +17,23 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { HubCommand, HubDevice } from "@/lib/hub/contract";
 import { useHub } from "@/lib/hub/hub-store";
+import { lightFeatures, reportedLook, type LightFeatures, type LightLook, type Rgb } from "@/lib/hub/light-model";
 import { useAppStore } from "@/lib/state/store";
 import type { CommandSource } from "@/lib/state/types";
 import { errorCategory, type ErrorCategory } from "./errors";
 
 export type ExperienceCommand =
-  { kind: "turn_on" } | { kind: "turn_off" } | { kind: "toggle" } | { kind: "set_brightness"; value: number } | { kind: "adjust_brightness"; delta: number };
+  | { kind: "turn_on" }
+  | { kind: "turn_off" }
+  | { kind: "toggle" }
+  | { kind: "set_brightness"; value: number }
+  | { kind: "adjust_brightness"; delta: number }
+  | { kind: "set_color"; rgb: Rgb }
+  | { kind: "set_color_temp"; kelvin: number }
+  | { kind: "set_effect"; effect: string }
+  | { kind: "set_white" };
+
+export type ColourCommand = Extract<ExperienceCommand, { kind: "set_color" | "set_color_temp" | "set_effect" | "set_white" }>;
 
 export type ExecState = "pending" | "executing" | "accepted" | "confirmed" | "simulated" | "already" | "failed" | "timeout" | "unknown" | "offline" | "blocked";
 
@@ -30,6 +41,11 @@ export interface LightLevel {
   on: boolean;
   /** 0-100, or null when unknown / not reported */
   brightness: number | null;
+  /** requested colour details (display of an in-flight command only) */
+  rgb?: Rgb;
+  kelvin?: number;
+  effect?: string;
+  white?: boolean;
 }
 
 export interface Execution {
@@ -68,6 +84,54 @@ export interface TargetSnapshot {
   controlAllowed: boolean;
   /** the device reports its state at all (otherwise results can never be confirmed) */
   hasFeedback: boolean;
+  /** what the light can do (from the hub's capabilities/constraints) */
+  features: LightFeatures;
+  /** colour look from RELIABLE reported state only; null when unknown/stale */
+  look: LightLook | null;
+  /** model reported by the integration (never invented) */
+  model: string | null;
+}
+
+const SIM_FEATURES: LightFeatures = { kind: "dimmable", onOff: true, brightness: true, color: false, colorTemp: null, white: false, effects: [] };
+
+export function isColourCommand(c: ExperienceCommand): c is ColourCommand {
+  return c.kind === "set_color" || c.kind === "set_color_temp" || c.kind === "set_effect" || c.kind === "set_white";
+}
+
+/** Experience command for a hub light command (the lighting panel uses the single experience pipeline). */
+export function experienceCommandFor(c: HubCommand, p: Record<string, unknown> = {}): ExperienceCommand | null {
+  switch (c) {
+    case "turn_on":
+    case "turn_off":
+    case "toggle":
+      return { kind: c };
+    case "set_brightness":
+      return typeof p.brightness === "number" ? { kind: "set_brightness", value: p.brightness } : null;
+    case "set_color":
+      return Array.isArray(p.rgb) && p.rgb.length === 3 && p.rgb.every((x) => typeof x === "number") ? { kind: "set_color", rgb: [p.rgb[0], p.rgb[1], p.rgb[2]] as Rgb } : null;
+    case "set_color_temp":
+      return typeof p.kelvin === "number" ? { kind: "set_color_temp", kelvin: p.kelvin } : null;
+    case "set_effect":
+      return typeof p.effect === "string" ? { kind: "set_effect", effect: p.effect } : null;
+    case "set_white":
+      return { kind: "set_white" };
+    default:
+      return null;
+  }
+}
+
+/** Whether the light supports a colour command (checked before anything is sent). */
+export function supportsColour(f: LightFeatures, c: ColourCommand): boolean {
+  switch (c.kind) {
+    case "set_color":
+      return f.color;
+    case "set_color_temp":
+      return f.colorTemp !== null;
+    case "set_effect":
+      return f.effects.includes(c.effect);
+    case "set_white":
+      return f.white;
+  }
 }
 
 export const SIM_ID = "browser-sim";
@@ -113,6 +177,8 @@ export function resolveSim(s: { on: boolean; brightness: number }, c: Experience
       const v = clamp((s.on ? s.brightness : 0) + c.delta);
       return v === 0 ? { on: false, brightness: s.brightness } : { on: true, brightness: v };
     }
+    default:
+      return s; // colour commands: the browser simulation is a dimmable white light (refused before)
   }
 }
 
@@ -145,6 +211,9 @@ export function snapshotOfDevice(d: HubDevice, safetyActive: boolean): TargetSna
     controlEnabled: d.controlEnabled,
     controlAllowed: d.controlEnabled && (d.simulated || !safetyActive),
     hasFeedback: d.simulated || d.state.reportedAt !== null || Object.keys(d.state.reported).length > 0,
+    features: lightFeatures(d),
+    look: reliable ? reportedLook(d.state.reported) : null,
+    model: typeof d.model === "string" && d.model ? d.model : typeof d.meta.model === "string" && d.meta.model ? d.meta.model : null,
   };
 }
 
@@ -170,6 +239,9 @@ export function selectTarget(
       controlEnabled: true,
       controlAllowed: true,
       hasFeedback: true,
+      features: SIM_FEATURES,
+      look: null,
+      model: null,
     };
   }
   if (s.target === "hub" && s.deviceId) {
@@ -185,6 +257,12 @@ function toHub(c: ExperienceCommand): [HubCommand, Record<string, unknown>] {
       return ["set_brightness", { brightness: clamp(c.value) }];
     case "adjust_brightness":
       return ["adjust_brightness", { delta: Math.max(-100, Math.min(100, Math.round(c.delta))) }];
+    case "set_color":
+      return ["set_color", { rgb: c.rgb.map((x) => Math.max(0, Math.min(255, Math.round(x)))) }];
+    case "set_color_temp":
+      return ["set_color_temp", { kelvin: Math.round(c.kelvin) }];
+    case "set_effect":
+      return ["set_effect", { effect: c.effect }];
     default:
       return [c.kind, {}];
   }
@@ -206,6 +284,14 @@ function requestedFor(c: ExperienceCommand, state: LightLevel | null): LightLeve
       const v = clamp((state.on ? (state.brightness ?? 0) : 0) + c.delta);
       return v === 0 ? { on: false, brightness: null } : { on: true, brightness: v };
     }
+    case "set_color":
+      return { on: true, brightness: state?.brightness ?? null, rgb: c.rgb };
+    case "set_color_temp":
+      return { on: true, brightness: state?.brightness ?? null, kelvin: c.kelvin };
+    case "set_effect":
+      return { on: true, brightness: state?.brightness ?? null, effect: c.effect };
+    case "set_white":
+      return { on: true, brightness: state?.brightness ?? null, white: true };
   }
 }
 
@@ -244,6 +330,7 @@ export const useExperience = create<ExperienceStore>()(
         const target = selectTarget(get(), hub);
         if (!target) return update({ state: "failed", error: "unexpected" });
         if (isBrightnessCommand(command) && !target.dimmable) return update({ state: "failed", error: "unsupported" });
+        if (isColourCommand(command) && !supportsColour(target.features, command)) return update({ state: "failed", error: "unsupported" });
 
         if (target.kind === "sim") {
           const before = get().sim;

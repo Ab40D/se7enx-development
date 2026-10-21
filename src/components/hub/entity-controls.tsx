@@ -6,7 +6,7 @@
  * Security-sensitive commands (unlock, garage/gate, valves, alarm) open an explicit confirmation;
  * the hub refuses them without it anyway.
  */
-import { ArrowDown, ArrowUp, Home, Lock, LockOpen, Minus, Pause, Play, Plus, Power, ShieldCheck, ShieldOff, SkipBack, SkipForward, Sparkles, Square, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Home, Lock, LockOpen, Minus, Pause, Play, Plus, Power, ShieldCheck, ShieldOff, SkipBack, SkipForward, Sparkles, Square, SunMedium, Zap } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CommitSlider } from "@/components/ui/commit-slider";
@@ -129,6 +129,7 @@ export function EntityControls({
   unit,
   disabled,
   onCommand,
+  hideColour = false,
 }: {
   idBase: string;
   name: string;
@@ -139,6 +140,8 @@ export function EntityControls({
   unit?: string | null;
   disabled: boolean;
   onCommand: CommandSender;
+  /** the rich light panel renders colour, colour temperature, white and effects instead */
+  hideColour?: boolean;
 }) {
   const { t, pct, dir } = useT();
   const uid = useId();
@@ -259,10 +262,10 @@ export function EntityControls({
           </Button>
         </div>
       ) : null}
-      {has("set_color_temp") && ct ? (
+      {!hideColour && has("set_color_temp") && ct ? (
         <CommitSlider id={`ct-${idBase}`} label={t("ctl.colorTemp")} value={num(reported.colorTempK) ?? Math.round((ct.min + ct.max) / 2)} min={ct.min} max={ct.max} step={50} disabled={disabled} dir={dir} onCommit={(v) => run("set_color_temp", t("ctl.colorTemp"), { kelvin: v })} format={(v) => `${v} K`} />
       ) : null}
-      {has("set_color") ? (
+      {!hideColour && has("set_color") ? (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("ctl.color")}>
           <span className="me-1 text-xs font-medium text-ink-200">{t("ctl.color")}</span>
           {SWATCHES.map((s) => (
@@ -278,6 +281,19 @@ export function EntityControls({
             />
           ))}
         </div>
+      ) : null}
+      {!hideColour && has("set_white") ? (
+        <div className="flex flex-wrap gap-2">{button("set_white", "lighting.whiteMode", <SunMedium className="h-3.5 w-3.5" aria-hidden />)}</div>
+      ) : null}
+      {!hideColour && has("set_effect") && list(constraints.effects).length ? (
+        <SelectField
+          id={`fx-${idBase}`}
+          label={t("lighting.effect")}
+          value={typeof reported.effect === "string" ? reported.effect : ""}
+          options={list(constraints.effects)}
+          disabled={disabled}
+          onChange={(v) => run("set_effect", t("lighting.effect"), { effect: v })}
+        />
       ) : null}
       {has("set_position") ? (
         <CommitSlider id={`p-${idBase}`} label={t("hub.card.position")} value={num(reported.position) ?? 0} disabled={disabled} dir={dir} onCommit={(v) => run("set_position", t("hub.card.position"), { position: v })} format={pct} />

@@ -20,6 +20,8 @@ export interface LampView {
   pending: OnOff | null;
   /** feedback expected but not received in time */
   feedbackMissing: boolean;
+  /** light colour (hex) from REPORTED state only; absent = the default warm white */
+  color?: string | null;
 }
 
 function isSuccess(cmd: CommandRecord | null): cmd is CommandRecord {

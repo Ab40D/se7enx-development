@@ -14,6 +14,8 @@ export const HUB_COMMANDS = [
   "dim",
   "set_color_temp",
   "set_color",
+  "set_effect",
+  "set_white",
   "open",
   "close",
   "stop",

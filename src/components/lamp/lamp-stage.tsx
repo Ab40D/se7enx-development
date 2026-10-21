@@ -81,7 +81,7 @@ export function LampStage() {
         className="pointer-events-none absolute inset-0 transition-opacity duration-700"
         style={{
           opacity: view.lit ? view.intensity : 0,
-          background: "radial-gradient(55% 45% at 50% 50%, rgba(255,200,140,0.12), transparent 70%)",
+          background: `radial-gradient(55% 45% at 50% 50%, ${view.color ? `${view.color}26` : "rgba(255,200,140,0.12)"}, transparent 70%)`,
         }}
       />
       {isSim ? <div aria-hidden className="sim-stripes pointer-events-none absolute inset-x-0 top-0 h-1.5" /> : null}
@@ -112,7 +112,7 @@ export function LampStage() {
           {isClient && !webgl ? <Badge tone="neutral">{t("lamp.fallback2d")}</Badge> : null}
           {contextLost ? <Badge tone="warn">{t("lamp.paused3d")}</Badge> : null}
         </div>
-        <p data-testid="lamp-label" className={cn("mt-3 font-mono text-xl font-semibold uppercase tracking-[0.12em] sm:text-3xl", toneText)}>
+        <p data-testid="lamp-label" data-color={view.color ?? ""} className={cn("mt-3 font-mono text-xl font-semibold uppercase tracking-[0.12em] sm:text-3xl", toneText)}>
           {view.label}
         </p>
         <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-300 sm:text-sm">{view.detail}</p>

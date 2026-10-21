@@ -2,6 +2,7 @@
  * Digital Twin view for the selected experience target. The twin only shows what the device
  * reported (or the simulated state); an in-flight command is shown as "requested", never as done.
  */
+import { rgbToHex } from "@/lib/hub/light-model";
 import { formatPercent, type Locale } from "@/lib/i18n/core";
 import { translate } from "@/lib/i18n";
 import type { LampView } from "@/lib/state/selectors";
@@ -18,10 +19,14 @@ export function experienceLampView(target: TargetSnapshot, exec: Execution | nul
     brightness !== null && target.dimmable ? `${tr("light.on")} · ${formatPercent(brightness, locale)}` : tr("light.on");
   const glow = (brightness: number | null) => (brightness === null ? 1 : Math.max(MIN_GLOW, brightness / 100));
 
+  // colour only from reliable reported state (target.look is null when unknown/stale)
+  const color = target.look && target.look.on !== false ? rgbToHex(target.look.display) : null;
+
   if (target.simulated) {
     const st = target.state ?? target.lastKnown;
     const on = st?.on === true;
     return {
+      color: on ? color : null,
       lit: on,
       intensity: on ? glow(st?.brightness ?? null) : 0,
       certainty: "simulated",
@@ -61,6 +66,7 @@ export function experienceLampView(target: TargetSnapshot, exec: Execution | nul
 
   const on = target.state.on;
   return {
+    color: on ? color : null,
     lit: on,
     intensity: on ? glow(target.state.brightness) : 0,
     certainty: "confirmed",

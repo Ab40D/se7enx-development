@@ -24,6 +24,35 @@ const WARM = new THREE.Color("#ffc98a");
 const WARM_HOT = new THREE.Color("#fff1dc");
 const OFF_GLASS = new THREE.Color("#b8c6d6");
 const CYAN = new THREE.Color("#38d9f5");
+const DEFAULT_TINT = "#ffc98a";
+const POINT_WARM = new THREE.Color("#ffd2a1");
+
+/** Light cone below the globe: brightest at the lamp, fading to the floor and at grazing angles. */
+const coneVertex = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vUv = uv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vNormal = normalize(normalMatrix * normal);
+    vView = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const coneFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    float fall = pow(clamp(vUv.y, 0.0, 1.0), 1.35);
+    float facing = pow(abs(dot(normalize(vNormal), normalize(vView))), 0.9);
+    float a = uOpacity * fall * facing;
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
 const AMBER = new THREE.Color("#f5b84b");
 
 /**
@@ -97,8 +126,13 @@ function Pendant({ view, lowPower, reducedMotion, onToggle, interactive }: Omit<
     () => ({ uGlow: { value: 0 }, uWarm: { value: new THREE.Color("#ffc78a") }, uRim: { value: new THREE.Color("#9fd8ff") } }),
     [],
   );
-  const haloTex = useRadialTexture("rgba(255,214,160,1)", "rgba(255,214,160,0)");
-  const poolTex = useRadialTexture("rgba(255,205,150,0.9)", "rgba(255,205,150,0)");
+  const haloTex = useRadialTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)");
+  const poolTex = useRadialTexture("rgba(255,255,255,0.9)", "rgba(255,255,255,0)");
+  // the colour REPORTED by the device (view.color); warm white when the light has no colour
+  const tint = useMemo(() => new THREE.Color(view.color ?? DEFAULT_TINT), [view.color]);
+  const tinted = !!view.color;
+  const coneMat = useRef<THREE.ShaderMaterial>(null);
+  const coneUniforms = useMemo(() => ({ uColor: { value: new THREE.Color(DEFAULT_TINT) }, uOpacity: { value: 0 } }), []);
 
   // Wake the render loop on every state change (frameloop="demand" on low-power devices).
   useEffect(() => {
@@ -122,26 +156,43 @@ function Pendant({ view, lowPower, reducedMotion, onToggle, interactive }: Omit<
     const g = glow.current;
     const unverified = view.certainty === "assumed" || view.certainty === "observed" || view.certainty === "stale";
 
-    if (light.current) light.current.intensity = g * (lowPower ? 18 : 26);
+    if (light.current) {
+      light.current.intensity = g * (lowPower ? 18 : 26);
+      light.current.color.copy(tinted ? tint : POINT_WARM);
+    }
     const glowUniform = globeMat.current?.uniforms.uGlow;
     if (glowUniform) glowUniform.value = g * (unverified ? 0.75 : 1);
-    if (filament.current) filament.current.color.setRGB(0.12 + g * 4.2, 0.07 + g * 2.6, 0.04 + g * 1.1);
+    const warmUniform = globeMat.current?.uniforms.uWarm;
+    if (warmUniform) (warmUniform.value as THREE.Color).copy(tint);
+    if (filament.current) {
+      if (tinted) filament.current.color.setRGB(0.1 + g * 4 * tint.r, 0.06 + g * 4 * tint.g, 0.04 + g * 4 * tint.b);
+      else filament.current.color.setRGB(0.12 + g * 4.2, 0.07 + g * 2.6, 0.04 + g * 1.1);
+    }
     if (bulbGlass.current) {
-      bulbGlass.current.emissive.copy(WARM_HOT);
+      bulbGlass.current.emissive.copy(tinted ? tint : WARM_HOT);
       bulbGlass.current.emissiveIntensity = g * 0.9;
     }
     if (glass.current) {
-      glass.current.color.copy(OFF_GLASS).lerp(WARM, g * 0.6);
+      glass.current.color.copy(OFF_GLASS).lerp(tinted ? tint : WARM, g * 0.6);
       glass.current.opacity = 0.16 + g * 0.08;
+    }
+    if (coneMat.current) {
+      (coneMat.current.uniforms.uColor!.value as THREE.Color).copy(tint);
+      coneMat.current.uniforms.uOpacity!.value = g * (unverified ? 0.16 : 0.42) * (lowPower ? 0.8 : 1);
     }
     if (halo.current) {
       const m = halo.current.material as THREE.SpriteMaterial;
+      m.color.copy(tint);
       // bloom already spreads light on capable devices; keep the sprite subtle there
       m.opacity = g * (unverified ? 0.35 : 0.62) * (lowPower ? 1 : 0.45);
       const s = 2.6 + g * 1.6;
       halo.current.scale.set(s, s, 1);
     }
-    if (pool.current) (pool.current.material as THREE.MeshBasicMaterial).opacity = g * (unverified ? 0.35 : 0.7);
+    if (pool.current) {
+      const pm = pool.current.material as THREE.MeshBasicMaterial;
+      pm.opacity = g * (unverified ? 0.35 : 0.7);
+      pm.color.copy(tint);
+    }
     if (accent.current) accent.current.emissiveIntensity = 0.6 + (1 - g) * 0.8;
 
     // requested-state ring
@@ -243,6 +294,22 @@ function Pendant({ view, lowPower, reducedMotion, onToggle, interactive }: Omit<
           </mesh>
         </group>
         <pointLight ref={light} position={[0, -0.05, 0]} color="#ffd2a1" intensity={0} distance={14} decay={2} />
+
+        {/* light cone (colour of the confirmed state); never intercepts clicks */}
+        <mesh position={[0, -1.25, 0]} raycast={() => null} renderOrder={3}>
+          <coneGeometry args={[1.25, 1.9, lowPower ? 32 : 64, 1, true]} />
+          <shaderMaterial
+            ref={coneMat}
+            vertexShader={coneVertex}
+            fragmentShader={coneFragment}
+            uniforms={coneUniforms}
+            transparent
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            blending={THREE.AdditiveBlending}
+            toneMapped={false}
+          />
+        </mesh>
 
         {/* soft halo */}
         <sprite ref={halo} position={[0, -0.02, 0.05]} scale={[2.6, 2.6, 1]}>

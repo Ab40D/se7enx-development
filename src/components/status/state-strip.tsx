@@ -2,6 +2,7 @@
 
 import { EXEC_VIEW } from "@/components/experience/exec-view";
 import { useNow } from "@/lib/device";
+import { commandLabel } from "@/lib/experience/labels";
 import { useExperience, useTarget, type ExperienceCommand } from "@/lib/experience/store";
 import { useT } from "@/lib/i18n";
 import { useAppStore } from "@/lib/state/store";
@@ -34,14 +35,7 @@ function ExperienceStrip() {
   const now = useNow(1000);
   if (!target) return null;
   const level = (on: boolean, b: number | null) => (on ? (target.dimmable && b !== null ? `${t("light.on")} · ${pct(b)}` : t("light.on")) : t("light.off"));
-  const cmdLabel = (c: ExperienceCommand) =>
-    c.kind === "set_brightness"
-      ? t("cmd.set_brightness", { value: pct(c.value) })
-      : c.kind === "adjust_brightness"
-        ? c.delta >= 0
-          ? t("cmd.brighter", { value: pct(c.delta) })
-          : t("cmd.dimmer", { value: pct(-c.delta) })
-        : t(`cmd.${c.kind}`);
+  const cmdLabel = (c: ExperienceCommand) => commandLabel(c, t, pct);
   const view = exec ? EXEC_VIEW[exec.state] : null;
   const confirmed = target.simulated
     ? { label: t("strip.simulatedState"), value: target.state ? level(target.state.on, target.state.brightness) : t("strip.unknown"), sub: t("strip.simNoDevice"), tone: "text-sim" }

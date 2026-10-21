@@ -60,6 +60,8 @@ const EMPTY_CATALOG: CatalogState = {
 
 interface HubStore {
   status: HubStatus;
+  /** the authenticated event stream is open (live device updates arrive); false while reconnecting */
+  live: boolean;
   baseUrl: string | null;
   error: { message: string; hint?: string } | null;
   devices: Record<string, HubDevice>;
@@ -128,6 +130,7 @@ function upsert(state: Pick<HubStore, "devices" | "order">, d: HubDevice): Pick<
 
 export const useHub = create<HubStore>((set, get) => ({
   status: "idle",
+  live: false,
   baseUrl: null,
   error: null,
   devices: {},
@@ -208,7 +211,10 @@ export const useHub = create<HubStore>((set, get) => ({
           });
         }
       },
+      onOpen: () => set({ live: true }),
+      onDrop: () => set({ live: false }),
       onAuthError: () => {
+        set({ live: false });
         clearBridgeSession();
         set({ status: "needs_pairing", error: { message: "The hub session expired or was revoked. Sign in or pair again." } });
         onAuthLost?.();
@@ -230,7 +236,7 @@ export const useHub = create<HubStore>((set, get) => ({
     stream?.close();
     stream = null;
     client = null;
-    set({ status: "idle", devices: {}, order: [], integrations: [], catalog: EMPTY_CATALOG });
+    set({ live: false, status: "idle", devices: {}, order: [], integrations: [], catalog: EMPTY_CATALOG });
   },
 
   command: async (id, command, params = {}, source = "manual", opts = {}) => {

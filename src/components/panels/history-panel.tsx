@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { EXEC_VIEW } from "@/components/experience/exec-view";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/primitives";
+import { commandLabel } from "@/lib/experience/labels";
 import { useExperience, type ExperienceCommand } from "@/lib/experience/store";
 import { useT } from "@/lib/i18n";
 import { useAppStore } from "@/lib/state/store";
@@ -36,14 +37,7 @@ function ExperienceHistory() {
   const { t, pct, clock } = useT();
   const history = useExperience((s) => s.history);
   if (!history.length) return null;
-  const label = (c: ExperienceCommand) =>
-    c.kind === "set_brightness"
-      ? t("cmd.set_brightness", { value: pct(c.value) })
-      : c.kind === "adjust_brightness"
-        ? c.delta >= 0
-          ? t("cmd.brighter", { value: pct(c.delta) })
-          : t("cmd.dimmer", { value: pct(-c.delta) })
-        : t(`cmd.${c.kind}`);
+  const label = (c: ExperienceCommand) => commandLabel(c, t, pct);
   return (
     <section className="px-2 pb-2 pt-2 sm:px-3">
       <h3 className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-400">{t("history.experience")}</h3>
