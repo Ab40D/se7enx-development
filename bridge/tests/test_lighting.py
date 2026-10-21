@@ -212,6 +212,31 @@ def test_mqtt_colour_light_payloads_parsing_and_constraints() -> None:
         )
 
 
+def test_mqtt_kelvin_mode_lights_are_not_misread_as_mireds() -> None:
+    # HA MQTT "color_temp_kelvin": true -> state and commands use kelvin; the range comes from min/max_kelvin
+    payload = {
+        "name": "K",
+        "schema": "json",
+        "stat_t": "k/state",
+        "cmd_t": "k/set",
+        "sup_clrm": ["color_temp"],
+        "clr_temp_k": True,
+        "min_k": 2700,
+        "max_k": 6500,
+    }
+    p = parse_discovery("homeassistant/light/k/light/config", json.dumps(payload).encode(), "homeassistant")
+    assert p is not None and p["colorTempKelvin"] is True and p["jsonColorTemp"] is True
+    assert (p["minMireds"], p["maxMireds"]) == (154, 370)
+    d = z2m_light(jsonColorTemp=True, colorTempKelvin=True, minMireds=154, maxMireds=370)
+    assert constraints_for(d)["colorTemp"] == {"min": 2703, "max": 6494, "unit": "K"}
+    assert json.loads(publishes_for(d, cmd("set_color_temp", kelvin=4000), {})[0][1]) == {
+        "state": "ON",
+        "color_temp": 4000,
+    }
+    got = parse_state(d, "zigbee2mqtt/strip", json.dumps({"state": "ON", "color_temp": 4000}).encode())
+    assert got["colorTempK"] == 4000  # not 1e6/4000 = 250 K
+
+
 def test_mqtt_discovery_maps_color_modes_mireds_and_effects() -> None:
     payload = {
         "~": "zigbee2mqtt/bulb",

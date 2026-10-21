@@ -474,6 +474,8 @@ class MqttDevice(_DeviceBase):
     # JSON lights (Zigbee2MQTT / HA json schema): {"color": {"r":..,"g":..,"b":..}}, {"color_temp": mireds}
     json_color: bool = False
     json_color_temp: bool = False
+    # HA MQTT "color_temp_kelvin": true -> color_temp values are kelvin, not mireds (range kept in mireds)
+    color_temp_kelvin: bool = False
     min_mireds: int = Field(default=153, ge=50, le=1000)
     max_mireds: int = Field(default=500, ge=50, le=1000)
     effects: list[Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_clean_text)]] = Field(

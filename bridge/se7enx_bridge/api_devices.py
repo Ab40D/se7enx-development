@@ -570,6 +570,7 @@ def build_device_router(
                 if p.get("jsonCommands"):
                     fields["json_color"] = bool(p.get("jsonColor"))
                     fields["json_color_temp"] = bool(p.get("jsonColorTemp"))
+                    fields["color_temp_kelvin"] = bool(p.get("colorTempKelvin"))
                     fields["min_mireds"] = p.get("minMireds") or 153
                     fields["max_mireds"] = p.get("maxMireds") or 500
                     fields["effects"] = p.get("effects") or []

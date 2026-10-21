@@ -67,6 +67,9 @@ ABBREVIATIONS = {
     "sup_clrm": "supported_color_modes",
     "fx_list": "effect_list",
     "min_mirs": "min_mireds",
+    "clr_temp_k": "color_temp_kelvin",
+    "min_k": "min_kelvin",
+    "max_k": "max_kelvin",
     "max_mirs": "max_mireds",
     "avty": "availability",
     "avty_t": "availability_topic",
@@ -177,6 +180,18 @@ def _s(v: Any, n: int = 64) -> str | None:
     return str(v)[:n] if isinstance(v, str | int | float) and not isinstance(v, bool) and str(v) else None
 
 
+def _mireds_range(d: dict[str, Any]) -> tuple[int, int]:
+    """Colour temperature range in mireds from min/max_mireds or (kelvin mode) min/max_kelvin."""
+    lo, hi = d.get("min_mireds"), d.get("max_mireds")
+    if isinstance(d.get("max_kelvin"), int | float) and d["max_kelvin"] > 0:
+        lo = round(1e6 / d["max_kelvin"])
+    if isinstance(d.get("min_kelvin"), int | float) and d["min_kelvin"] > 0:
+        hi = round(1e6 / d["min_kelvin"])
+    lo = int(lo) if isinstance(lo, int | float) and 50 <= lo <= 1000 else 153
+    hi = int(hi) if isinstance(hi, int | float) and 50 <= hi <= 1000 else 500
+    return (lo, hi) if lo < hi else (153, 500)
+
+
 def _str_modes(d: dict[str, Any]) -> list[str]:
     modes = d.get("supported_color_modes")
     return [m for m in modes if isinstance(m, str)] if isinstance(modes, list) else []
@@ -249,8 +264,9 @@ def parse_discovery(topic: str, payload: bytes, prefix: str) -> dict[str, Any] |
             or bool(d.get("xy") or d.get("hs") or d.get("rgb"))
         ),
         "jsonColorTemp": json_schema and ("color_temp" in _str_modes(d) or bool(d.get("color_temp") is True)),
-        "minMireds": int(d["min_mireds"]) if isinstance(d.get("min_mireds"), int) else 153,
-        "maxMireds": int(d["max_mireds"]) if isinstance(d.get("max_mireds"), int) else 500,
+        "colorTempKelvin": json_schema and d.get("color_temp_kelvin") is True,
+        "minMireds": _mireds_range(d)[0],
+        "maxMireds": _mireds_range(d)[1],
         "effects": [str(e)[:64] for e in d.get("effect_list", [])[:50] if isinstance(e, str)]
         if d.get("effect")
         else [],
@@ -351,9 +367,9 @@ def _parse_colour(device: MqttDevice, data: dict[str, Any]) -> dict[str, Any]:
             rgb = xy_to_rgb(float(color["x"]), float(color["y"]))
             if rgb:
                 out["rgb"] = rgb
-    mireds = _number(data.get("color_temp"))
-    if device.json_color_temp and mireds and mireds > 0:
-        out["colorTempK"] = round(1e6 / mireds)
+    ct = _number(data.get("color_temp"))
+    if device.json_color_temp and ct and ct > 0:
+        out["colorTempK"] = round(ct) if device.color_temp_kelvin else round(1e6 / ct)
     if (device.json_color or device.json_color_temp) and isinstance(data.get("color_mode"), str):
         out["colorMode"] = data["color_mode"][:32]
     if device.effects and isinstance(data.get("effect"), str):
@@ -515,7 +531,8 @@ def publishes_for(d: MqttDevice, cmd: DeviceCommand, reported: dict[str, Any]) -
             body: dict[str, Any] = {"state": d.payload_on, "color": {"r": r, "g": g, "b": b}}
         elif c == "set_color_temp":
             mireds = max(d.min_mireds, min(d.max_mireds, round(1e6 / p["kelvin"])))
-            body = {"state": d.payload_on, "color_temp": mireds}
+            value = round(1e6 / mireds) if d.color_temp_kelvin else mireds
+            body = {"state": d.payload_on, "color_temp": value}
         else:
             body = {"effect": p["effect"]}
         return [(d.command_topic, json.dumps(body))]
