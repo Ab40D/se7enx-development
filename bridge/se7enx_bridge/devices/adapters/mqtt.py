@@ -734,10 +734,15 @@ class MqttAdapter(DeviceAdapter):
                     )
                 reader = asyncio.create_task(self._read(client))
                 reconf = asyncio.create_task(self._reconfigured.wait())
-                done, _pending = await asyncio.wait({reader, reconf}, return_when=asyncio.FIRST_COMPLETED)
-                for t in (reader, reconf):
-                    if not t.done():
-                        t.cancel()
+                try:
+                    done, _pending = await asyncio.wait({reader, reconf}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    # also when this session is cancelled (hub shutdown): stop and observe both tasks
+                    # BEFORE the client disconnects, so no reader error is left unretrieved
+                    for t in (reader, reconf):
+                        if not t.done():
+                            t.cancel()
+                    for t in (reader, reconf):
                         with contextlib.suppress(asyncio.CancelledError, Exception):
                             await t
                 if reconf in done:
