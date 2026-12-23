@@ -1,6 +1,9 @@
 # SE7ENX Community Preview — Release Readiness
 
-Prepared 2026-12-23 on the Community Preview release-candidate branch. This document records
+Prepared 2026-12-23 on the Community Preview release-candidate branch. **The final
+review package (launch steps + all remaining blockers) is `docs/FOUNDER_REVIEW.md`.**
+Note: the `LICENSE` file added in `e62b6ca` (MIT, matching the already-declared license)
+is **pending the founder's explicit approval** — do not publish this branch until approved. This document records
 what was **actually verified in this session**, and what is blocked or not implemented. It does
 not call anything production-ready beyond this evidence.
 

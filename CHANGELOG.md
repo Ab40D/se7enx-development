@@ -2,6 +2,13 @@
 
 ## Community Preview RC — 2026-12-23
 
+_Final review package (same day):_ `docs/FOUNDER_REVIEW.md` — re-verified the final tree
+(frontend 346, hub 267 passed/5 skipped, browser E2E 16/16 desktop+mobile, both builds
+green), documented the exact public deployment/distribution steps and every remaining
+blocker (7 gating, 7 non-gating). The `LICENSE` added with the finish pass is recorded as
+**pending the founder's explicit approval**. No new features; no merge, tag, publish or
+deploy performed.
+
 _Finish pass (same day):_ real-browser E2E for the demo now runs green — **16/16** Playwright
 specs (desktop + mobile) driven by Chromium 138 against the static demo build, incl. Automation
 Studio traces, Engineering Studio simulations, health centre, twin floor focus and Arabic RTL.

@@ -1,7 +1,9 @@
 # Before anything here becomes public
 
 - [ ] Choose the canonical public repository (this one, `NEXORA`, or `se7enx`). Do not create another copy.
-- [ ] Decide the licence ([LICENSING_ANALYSIS.md](LICENSING_ANALYSIS.md)); add `LICENSE`.
+- [ ] Decide the licence ([LICENSING_ANALYSIS.md](LICENSING_ANALYSIS.md)). A MIT `LICENSE`
+      was added on the RC branch (commit `e62b6ca`) matching the already-declared licence —
+      **pending the founder's explicit approval; do not publish until approved.**
 - [ ] Scan **all history**: `gitleaks detect --log-opts=--all`; review Actions logs and artifacts, release assets.
 - [ ] Rotate anything ever exposed. Do not rely on deleting it.
 - [ ] Review images, screenshots and fixtures for addresses, names, serial numbers.
