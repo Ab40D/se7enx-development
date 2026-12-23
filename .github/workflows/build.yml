@@ -1,0 +1,119 @@
+name: Packages
+# Builds the installable packages. Run by the release workflow, or by hand / on packaging changes.
+on:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+      require_signing: { type: boolean, default: false }
+    secrets:
+      ANDROID_KEYSTORE_BASE64: { required: false }
+      ANDROID_KEYSTORE_PASSWORD: { required: false }
+      ANDROID_KEY_ALIAS: { required: false }
+      ANDROID_KEY_PASSWORD: { required: false }
+  workflow_dispatch:
+  push:
+    branches: ["main", "arena/**", "demo-readiness"]
+    paths: ["android/**", "packaging/**", "Dockerfile", ".github/workflows/build.yml"]
+permissions:
+  contents: read
+env:
+  SE7ENX_VERSION: ${{ inputs.version || '0.0.0-dev' }}
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build:demo
+        env:
+          SE7ENX_BASE_PATH: ${{ vars.DEMO_BASE_PATH }}
+      - run: mkdir artifacts && tar czf "artifacts/SE7ENX-demo-site-$SE7ENX_VERSION.tar.gz" -C out .
+      - uses: actions/upload-artifact@v4
+        with: { name: demo, path: artifacts/ }
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build hub images (amd64, arm64)
+        run: |
+          set -o pipefail
+          mkdir artifacts
+          for arch in amd64 arm64; do
+            docker buildx build --platform linux/$arch --build-arg SE7ENX_VERSION="$SE7ENX_VERSION" \
+              -t "se7enx/hub:$SE7ENX_VERSION" --output type=docker,dest=- . | gzip > "artifacts/se7enx-hub-$SE7ENX_VERSION-linux-$arch.tar.gz"
+          done
+          cp packaging/linux/compose.yaml "artifacts/se7enx-hub-$SE7ENX_VERSION-compose.yaml"
+      - name: Smoke test the amd64 image with the release compose file
+        run: |
+          docker load -i "artifacts/se7enx-hub-$SE7ENX_VERSION-linux-amd64.tar.gz"
+          SE7ENX_VERSION="$SE7ENX_VERSION" docker compose -f packaging/linux/compose.yaml up -d
+          scripts/ci-run.sh timeout 90 sh -c 'until curl -fsS http://127.0.0.1:8787/api/v1/health; do sleep 2; done' || {
+            scripts/ci-run.sh sh -c 'docker ps -a; docker logs se7enx-hub-1 2>&1; false'; }
+          SE7ENX_VERSION="$SE7ENX_VERSION" docker compose -f packaging/linux/compose.yaml down -v
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: artifacts/ }
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Build APK
+        run: |
+          mkdir artifacts
+          export SE7ENX_VERSION_CODE="${GITHUB_RUN_NUMBER}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleRelease lintRelease
+            apk="artifacts/SE7ENX-$SE7ENX_VERSION.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          else
+            if [ "${{ inputs.require_signing }}" = "true" ]; then echo "::error::Release needs the ANDROID_* signing secrets"; exit 1; fi
+            "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleDebug lintDebug
+            apk="artifacts/SE7ENX-$SE7ENX_VERSION-TEST-debug-signed.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          fi
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: artifacts/ }
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Build web UI
+        shell: bash
+        run: npm ci && SE7ENX_BUILD_TARGET=appliance NEXT_PUBLIC_SE7ENX_APPLIANCE=true npx next build
+      - name: Freeze the hub
+        shell: bash
+        run: |
+          python -m pip install -c bridge/constraints.txt ./bridge pyinstaller==6.16.0
+          pyinstaller --noconfirm --onedir --console --name se7enx-hub \
+            --collect-submodules se7enx_bridge --collect-submodules uvicorn --collect-submodules xknx \
+            --collect-data tzdata packaging/windows/se7enx_hub.py
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { $env:PATH += ";C:\Program Files (x86)\Inno Setup 6" }
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y; $env:PATH += ";C:\Program Files (x86)\Inno Setup 6" }
+          iscc "/DAppVersion=$env:SE7ENX_VERSION" packaging\windows\se7enx-hub.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install, health-check, restart, update, uninstall
+        shell: pwsh
+        run: packaging\windows\smoke-test.ps1 -Installer (Get-Item artifacts\*.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: artifacts/ }

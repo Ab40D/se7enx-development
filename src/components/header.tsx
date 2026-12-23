@@ -8,6 +8,7 @@ import { NexoraLauncher } from "@/components/experience/nexora-launcher";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
 import { useTarget } from "@/lib/experience/store";
+import { DEMO } from "@/lib/demo/config";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useAppStore } from "@/lib/state/store";
 import { useUi } from "@/lib/state/ui-store";
@@ -85,7 +86,7 @@ export function Header() {
 
           <NexoraLauncher />
           <LanguageSwitcher />
-          <AccountMenu />
+          {DEMO ? null : <AccountMenu />}
           <Button
             variant="ghost"
             size="icon"
@@ -97,10 +98,12 @@ export function Header() {
           >
             <Clapperboard className="h-4 w-4" aria-hidden />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setTab("connect")} className="hidden sm:inline-flex" data-testid="header-connect">
-            <Cable className="h-3.5 w-3.5" aria-hidden />
-            {t("header.connect")}
-          </Button>
+          {DEMO ? null : (
+            <Button variant="outline" size="sm" onClick={() => setTab("connect")} className="hidden sm:inline-flex" data-testid="header-connect">
+              <Cable className="h-3.5 w-3.5" aria-hidden />
+              {t("header.connect")}
+            </Button>
+          )}
 
           <Button
             variant={paused ? "primary" : "danger"}

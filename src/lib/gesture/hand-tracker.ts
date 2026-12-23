@@ -1,4 +1,5 @@
 "use client";
+import { asset } from "@/lib/demo/config";
 
 /**
  * MediaPipe Hand Landmarker (runs fully in the browser via WASM, optionally WebGL).
@@ -14,8 +15,8 @@
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 import { isSoftwareRenderer, webglRenderer } from "./diagnostics";
 
-export const WASM_BASE = process.env.NEXT_PUBLIC_MEDIAPIPE_WASM_BASE || "/mediapipe/wasm";
-export const MODEL_URL = process.env.NEXT_PUBLIC_HAND_MODEL_URL || "/models/hand_landmarker.task";
+export const WASM_BASE = process.env.NEXT_PUBLIC_MEDIAPIPE_WASM_BASE || asset("/mediapipe/wasm");
+export const MODEL_URL = process.env.NEXT_PUBLIC_HAND_MODEL_URL || asset("/models/hand_landmarker.task");
 
 export type Delegate = "GPU" | "CPU";
 export type DelegatePreference = "auto" | Delegate;

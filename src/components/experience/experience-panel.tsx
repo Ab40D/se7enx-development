@@ -14,6 +14,7 @@ import { hasColourControls, rgbToHex } from "@/lib/hub/light-model";
 import { LightPanel, requestedSwatch } from "@/components/hub/light-panel";
 import { commandLabel, describeLight } from "@/lib/experience/labels";
 import { useHub } from "@/lib/hub/hub-store";
+import { DEMO } from "@/lib/demo/config";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useUi } from "@/lib/state/ui-store";
 import { cn } from "@/lib/utils";
@@ -247,9 +248,9 @@ function NoTarget() {
       <h2 className="mt-2 text-lg font-semibold text-ink-50">{t("experience.noTarget")}</h2>
       <p className="mt-1 text-sm text-ink-300">{t("experience.noTargetBody")}</p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <Button variant="primary" onClick={() => setTab("connect")} data-testid="xp-connect">
+        <Button variant="primary" onClick={() => setTab(DEMO ? "home" : "connect")} data-testid="xp-connect">
           <Cable className="h-4 w-4" aria-hidden />
-          {t("intro.connect")}
+          {t(DEMO ? "demo.introOpen" : "intro.connect")}
         </Button>
         <Button variant="outline" onClick={selectSim} data-testid="xp-explore">
           <FlaskConical className="h-4 w-4" aria-hidden />
@@ -367,7 +368,7 @@ export function ExperiencePanel() {
         <p className="text-[11px] leading-relaxed text-ink-400">{t("experience.twinHint")}</p>
 
         <div className="flex flex-wrap gap-2 border-t border-ink-800 pt-3">
-          <Button variant="ghost" size="sm" onClick={() => setTab("connect")} data-testid="xp-change">
+          <Button variant="ghost" size="sm" onClick={() => setTab(DEMO ? "home" : "connect")} data-testid="xp-change">
             <Cable className="h-3.5 w-3.5" aria-hidden />
             {t("experience.changeDevice")}
           </Button>

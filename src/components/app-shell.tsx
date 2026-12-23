@@ -1,10 +1,16 @@
 "use client";
 
+// Must stay first: in the demo build it installs the in-browser hub before any request is made.
+import "@/lib/demo/install";
+
 import { Boxes, Cable, History, House, Lightbulb, Mic, ScrollText, Settings, SlidersHorizontal, Hand } from "lucide-react";
 import { Direction } from "radix-ui";
 import { useEffect, useRef } from "react";
 import { ActivityPanel } from "@/components/activity/activity-panel";
 import { AuthBoot, AuthDialog, AuthGate, GuestBanner } from "@/components/auth/auth-gate";
+import { AboutDialog } from "@/components/about/about-dialog";
+import { DemoBar } from "@/components/demo/demo-bar";
+import { PwaRegister } from "@/components/pwa-register";
 import { ConnectWorkspace } from "@/components/experience/connect-workspace";
 import { CameraRuntime } from "@/components/gesture/camera-runtime";
 import { ExperiencePanel } from "@/components/experience/experience-panel";
@@ -21,6 +27,7 @@ import { SettingsPanel } from "@/components/settings/settings-panel";
 import { StateStrip } from "@/components/status/state-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/primitives";
 import { ConnectionWizard } from "@/components/wizard/connection-wizard";
+import { DOWNLOADS_URL, FOUNDER } from "@/lib/project";
 import { useConversation } from "@/lib/assistant/conversation";
 import { useAuth } from "@/lib/core/auth-store";
 import { useExperience } from "@/lib/experience/store";
@@ -28,6 +35,7 @@ import { useGestureStore } from "@/lib/gesture/gesture-store";
 import { I18nDocumentSync, useT } from "@/lib/i18n";
 import { useAppStore } from "@/lib/state/store";
 import { initIntro, useUi, type PanelTab } from "@/lib/state/ui-store";
+import { DEMO } from "@/lib/demo/config";
 import { cn } from "@/lib/utils";
 import { initVoiceSupport, stopListening, useVoiceStore } from "@/lib/voice/voice-controller";
 
@@ -105,6 +113,7 @@ export function AppShell() {
     // Radix primitives set an explicit dir attribute; the provider keeps them in the UI direction.
     <Direction.Provider dir={dir}>
       <AuthBoot />
+      <PwaRegister />
       <I18nDocumentSync />
       <AuthGate>
       <div className="flex min-h-dvh flex-col">
@@ -116,6 +125,7 @@ export function AppShell() {
         </a>
         <Header />
         <GuestBanner />
+        {DEMO ? <DemoBar /> : null}
         <main className={cn("mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-4 sm:px-5 lg:gap-5", !wide && "lg:grid-cols-[minmax(0,1.45fr)_minmax(360px,1fr)]")}>
           {wide ? null : (
             <div className="space-y-3 lg:sticky lg:top-[4.5rem] lg:self-start">
@@ -138,10 +148,12 @@ export function AppShell() {
                   <Lightbulb className="h-4 w-4" aria-hidden />
                   {t("tabs.experience")}
                 </TabsTrigger>
-                <TabsTrigger value="connect">
-                  <Cable className="h-4 w-4" aria-hidden />
-                  {t("tabs.connect")}
-                </TabsTrigger>
+                {DEMO ? null : (
+                  <TabsTrigger value="connect">
+                    <Cable className="h-4 w-4" aria-hidden />
+                    {t("tabs.connect")}
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="gesture" badge={cameraRunning ? <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-label={t("tabs.cameraOn")} /> : null}>
                   <Hand className="h-4 w-4" aria-hidden />
                   {t("tabs.gesture")}
@@ -171,7 +183,7 @@ export function AppShell() {
                     {t("tabs.activity")}
                   </TabsTrigger>
                 ) : null}
-                {signedIn ? (
+                {signedIn && !DEMO ? (
                   <TabsTrigger value="settings">
                     <Settings className="h-4 w-4" aria-hidden />
                     {t("tabs.settings")}
@@ -213,6 +225,15 @@ export function AppShell() {
         </main>
         <footer className="mx-auto w-full max-w-[1440px] px-4 pb-6 pt-2 text-[11px] leading-relaxed text-ink-400 sm:px-5">
           <p>{t("shell.footer")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span dir="ltr">SE7ENX — Founded and Created by {FOUNDER.name}</span>
+            <AboutDialog />
+            {DEMO ? (
+              <a className="underline underline-offset-4 hover:text-ink-100" href={DOWNLOADS_URL} target="_blank" rel="noopener noreferrer">
+                {t("demo.download")}
+              </a>
+            ) : null}
+          </div>
           <button type="button" onClick={() => useUi.getState().openIntro()} className="mt-2 underline-offset-4 hover:text-ink-100 hover:underline sm:hidden">
             {t("intro.replay")}
           </button>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_title">الاتصال بمركز SE7ENX</string>
+    <string name="connect_hint">عنوان المركز، مثل https://192.168.1.20:8787</string>
+    <string name="connect">اتصال</string>
+    <string name="bad_address">استخدم https://، أو http:// لعنوان داخل شبكتك فقط.</string>
+    <string name="unreachable">تعذر الوصول إلى المركز. تحقق من العنوان والشبكة.</string>
+</resources>

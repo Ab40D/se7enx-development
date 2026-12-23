@@ -7,6 +7,7 @@ import { Callout, Card, CardHeader, KeyValue } from "@/components/ui/primitives"
 import { disconnectActiveBackend } from "@/lib/connection/session";
 import { useExperience } from "@/lib/experience/store";
 import { useGestureStore } from "@/lib/gesture/gesture-store";
+import { DEMO } from "@/lib/demo/config";
 import { useT } from "@/lib/i18n";
 import { canDispatch } from "@/lib/state/selectors";
 import { useAppStore } from "@/lib/state/store";
@@ -69,10 +70,12 @@ export function ControlPanel() {
             </dl>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button variant={isSim ? "primary" : "outline"} onClick={openWizard}>
-              <Cable className="h-4 w-4" aria-hidden />
-              {isSim ? t("classic.connectReal") : t("classic.settings")}
-            </Button>
+            {DEMO ? null : (
+              <Button variant={isSim ? "primary" : "outline"} onClick={openWizard}>
+                <Cable className="h-4 w-4" aria-hidden />
+                {isSim ? t("classic.connectReal") : t("classic.settings")}
+              </Button>
+            )}
             {!isSim ? (
               <>
                 <Button variant="secondary" onClick={read} disabled={reading || light.link.status !== "connected"}>

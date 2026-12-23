@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { DEMO } from "@/lib/demo/config";
 
 /** No standalone "building" tab: rooms & building live inside Devices (optional, never forced). */
 export type PanelTab = "home" | "experience" | "connect" | "control" | "gesture" | "voice" | "history" | "devices" | "activity" | "settings";
@@ -29,7 +30,8 @@ export const useUi = create<UiStore>((set) => ({
   wizardOpen: false,
   tab: "experience",
   introOpen: null,
-  openWizard: () => set({ wizardOpen: true }),
+  // The public demo has no path to real hardware: the connection wizard never opens there.
+  openWizard: () => set({ wizardOpen: !DEMO }),
   closeWizard: () => set({ wizardOpen: false }),
   setTab: (tab) => set({ tab }),
   authDialog: null,

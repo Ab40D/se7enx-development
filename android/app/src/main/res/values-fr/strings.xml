@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_title">Connexion à votre Hub SE7ENX</string>
+    <string name="connect_hint">Adresse du hub, ex. https://192.168.1.20:8787</string>
+    <string name="connect">Se connecter</string>
+    <string name="bad_address">Utilisez https://, ou http:// uniquement pour une adresse de votre réseau.</string>
+    <string name="unreachable">Hub injoignable. Vérifiez l’adresse et votre réseau.</string>
+</resources>

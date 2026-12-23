@@ -20,7 +20,7 @@ COPY scripts ./scripts
 COPY public ./public
 # postinstall copies the MediaPipe WASM runtime into public/ (no network access needed for it)
 RUN npm ci --no-audit --no-fund
-COPY next.config.ts tsconfig.json postcss.config.mjs eslint.config.mjs next-env.d.ts ./
+COPY next.config.ts tsconfig.json postcss.config.mjs eslint.config.mjs ./
 COPY src ./src
 # The build re-verifies the hand-landmark model's SHA-256 (scripts/prepare-assets.mjs).
 RUN SE7ENX_BUILD_TARGET=appliance NEXT_PUBLIC_SE7ENX_APPLIANCE=true npm run build
