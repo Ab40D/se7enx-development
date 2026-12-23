@@ -44,3 +44,7 @@ venv/
 # Python build artefacts
 bridge/build/
 *.egg-info/
+
+# Local secrets and backups
+/deploy/appliance/.env
+/deploy/appliance/backups/
