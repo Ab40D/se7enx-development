@@ -39,6 +39,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: Build hub images (amd64, arm64)
         run: |
+          set -o pipefail
           mkdir artifacts
           for arch in amd64 arm64; do
             docker buildx build --platform linux/$arch --build-arg SE7ENX_VERSION="$SE7ENX_VERSION" \
