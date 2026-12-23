@@ -32,7 +32,8 @@ self.addEventListener("fetch", (event) => {
       }
       try {
         const response = await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
+        // Store in the background: the page must not wait for the cache.
+        if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
         return response;
       } catch (error) {
         const hit = await cache.match(request);
