@@ -49,7 +49,8 @@ jobs:
         run: |
           docker load -i "artifacts/se7enx-hub-$SE7ENX_VERSION-linux-amd64.tar.gz"
           SE7ENX_VERSION="$SE7ENX_VERSION" docker compose -f packaging/linux/compose.yaml up -d
-          timeout 90 sh -c 'until curl -fs http://127.0.0.1:8787/api/v1/health; do sleep 2; done'
+          scripts/ci-run.sh timeout 90 sh -c 'until curl -fsS http://127.0.0.1:8787/api/v1/health; do sleep 2; done' || {
+            scripts/ci-run.sh sh -c 'docker ps -a; docker logs se7enx-hub-1 2>&1; false'; }
           SE7ENX_VERSION="$SE7ENX_VERSION" docker compose -f packaging/linux/compose.yaml down -v
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: artifacts/ }
@@ -72,12 +73,12 @@ jobs:
           export SE7ENX_VERSION_CODE="${GITHUB_RUN_NUMBER}"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" gradle -p android assembleRelease lintRelease
+            ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleRelease lintRelease
             apk="artifacts/SE7ENX-$SE7ENX_VERSION.apk"
             cp android/app/build/outputs/apk/release/app-release.apk "$apk"
           else
             if [ "${{ inputs.require_signing }}" = "true" ]; then echo "::error::Release needs the ANDROID_* signing secrets"; exit 1; fi
-            gradle -p android assembleDebug lintDebug
+            "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleDebug lintDebug
             apk="artifacts/SE7ENX-$SE7ENX_VERSION-TEST-debug-signed.apk"
             cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
           fi
