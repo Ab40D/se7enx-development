@@ -147,7 +147,7 @@ function KnxWorkspace() {
                 <th className="py-1 pe-2 font-medium">{t("studio.address")}</th>
                 <th className="py-1 pe-2 font-medium">{t("studio.name")}</th>
                 <th className="py-1 pe-2 font-medium">DPT</th>
-                <th className="py-1 pe-2 font-medium">{t("studio.role")}</th>
+                <th className="py-1 pe-2 font-medium">{t("studio.roleTitle")}</th>
                 <th className="py-1 pe-2 font-medium">{t("studio.device")}</th>
                 <th className="py-1 font-medium"><span className="sr-only">{t("common.remove")}</span></th>
               </tr>
@@ -168,7 +168,7 @@ function KnxWorkspace() {
                     </select>
                   </td>
                   <td className="py-1.5 pe-2">
-                    <select value={row.role} aria-label={t("studio.role")} className={selectCls} onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, role: e.target.value as GaMapping["role"] } : r)))}>
+                    <select value={row.role} aria-label={t("studio.roleTitle")} className={selectCls} onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, role: e.target.value as GaMapping["role"] } : r)))}>
                       <option value="command">{t("studio.role.command")}</option>
                       <option value="state">{t("studio.role.state")}</option>
                       <option value="command_state">{t("studio.role.both")}</option>

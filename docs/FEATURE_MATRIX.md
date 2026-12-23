@@ -22,7 +22,7 @@ physical equipment and has not been validated. **Absent** = not implemented.
 | Building health & energy centre | Verified | pure model unit-tested (`health-model.test.ts`); offline/alarm/stale/integration issues from reported data only |
 | Device timeline | Verified | `GET /devices/{id}/timeline` from the audit ledger (device.view enough); demo hub records simulated command/sensor events |
 | Notifications | Verified | hub API wired (`/api/v1/notifications`, audience-filtered, per-user read state); pytest `test_automations_api.py`; demo alerts are simulated |
-| Automations / scheduling | Verified | hub API wired (`/api/v1/automations|scenes`): compile-on-save, dry-run, traces, scheduler; Automation Studio UI; demo hub implements the same API against simulated devices (unit-tested, E2E spec committed but not run in this sandbox) |
+| Automations / scheduling | Verified | hub API wired (`/api/v1/automations|scenes`): compile-on-save, dry-run, traces, scheduler; Automation Studio UI; demo hub implements the same API against simulated devices (unit-tested; browser E2E 16/16 green incl. dry-run traces, desktop + mobile) |
 | KNX (xknx) | Fake / Hardware | switching, brightness, relative dimming; no KNX colour |
 | MQTT | Fake (+ real Mosquitto in earlier work) / Hardware | |
 | Home Assistant | Fake / Hardware | mock only |

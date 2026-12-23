@@ -2,6 +2,16 @@
 
 ## Community Preview RC — 2026-12-23
 
+_Finish pass (same day):_ real-browser E2E for the demo now runs green — **16/16** Playwright
+specs (desktop + mobile) driven by Chromium 138 against the static demo build, incl. Automation
+Studio traces, Engineering Studio simulations, health centre, twin floor focus and Arabic RTL.
+The run exposed a real bug: automation trigger/action and KNX role labels rendered as raw keys
+in all four languages — dotted i18n leaf keys do not survive the translator; keys restructured
+to nested objects with a regression test. Playwright configs accept `SE7ENX_CHROMIUM_PATH` for
+environments whose browser CDN is restricted. `LICENSE` (MIT, as already declared) added.
+Frontend 346 tests, Hub pytest, typecheck, lint and both builds all green. No new features;
+nothing published or deployed.
+
 - **Automation Studio (real):** the hub's automation engine and notification store are now
   wired to an authenticated, permission-checked API (`/api/v1/automations`, `/scenes`,
   `/notifications`) with compile-on-save validation, dry-run, execution traces, run history,

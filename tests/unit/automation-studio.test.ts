@@ -119,3 +119,18 @@ describe("demo buildings and device timeline", () => {
     expect(hub.handle("GET", "/devices/nope/timeline").status).toBe(404);
   });
 });
+
+describe("studio i18n keys resolve (regression: dotted keys must be nested)", () => {
+  it("resolves trigger/action/role labels in every locale", async () => {
+    const { translate } = await import("@/lib/i18n");
+    for (const locale of ["en", "fr", "ar", "dz"] as const) {
+      for (const key of ["auto.triggerTitle", "auto.trigger.manual", "auto.trigger.time", "auto.trigger.device_state",
+        "auto.action.command", "auto.action.scene", "auto.action.notify", "auto.action.delay",
+        "studio.roleTitle", "studio.role.command", "studio.role.state", "studio.role.both"] as const) {
+        const value = translate(locale, key);
+        expect(value, `${locale}:${key}`).not.toBe(key);
+        expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+});

@@ -14,6 +14,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
+    // Optional: point at a locally provided Chromium (e.g. in sandboxes without Playwright's CDN).
+    ...(process.env.SE7ENX_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.SE7ENX_CHROMIUM_PATH } } : {}),
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: "retain-on-failure",
     launchOptions: {

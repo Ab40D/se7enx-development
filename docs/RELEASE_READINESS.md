@@ -25,11 +25,30 @@ checklist, automation JSON import/export, and the KNX area/line topology + devic
 mapping panel. Frontend suite: 345 tests green; bridge suite green; lint, typecheck and both
 builds green. Browser E2E remains unrun in this sandbox for the reason below.
 
+## Finish pass (2026-12-23, later the same day)
+
+Browser E2E **now runs and passes**: Chromium 138 (via `@sparticuz/chromium`, fetched through the
+allowed npm registry) drives the demo build through Playwright — **16/16 specs green** across
+desktop and mobile projects, including the Automation Studio dry-run trace, Engineering Studio
+KNX console/Zigbee/Matter simulations, health centre, twin floor focus, Arabic RTL, the
+no-external-requests guard and the no-page-errors guard. The run earned its keep: it found a
+real bug — automation trigger/action and KNX role labels rendered as raw internal keys in all
+four languages because dotted i18n leaf keys (`trigger.manual` …) do not resolve through the
+dot-path translator. Fixed by nesting those keys, with a regression test asserting resolution
+in en/fr/ar/dz. Frontend suite after the fix: **346 tests green**, `tsc` clean, ESLint clean,
+Hub pytest green, `npm run build` and `build:demo` green. Security spot-checks: no secrets in
+git history (scan over all commits), demo makes no request outside its own origin (enforced by
+the E2E guard), Device Timeline requires `device.view` (pytest). `LICENSE` (MIT, matching the
+license already declared in `package.json`/`pyproject.toml` and the public repository) added.
+Still not executable in this sandbox: Windows/Android/Docker artifact builds (no
+Wine/JDK/Android SDK/Docker here) — they remain CI-only paths on tagged releases; iOS stays a
+PWA until Apple signing exists. Nothing was published, deployed or merged.
+
 ## Not verified here (and why)
 
 | Item | Blocker |
 | --- | --- |
-| Browser E2E (Playwright, incl. 3 new demo specs for Automations/Studio/website) | No browser binary can be downloaded in this sandbox (Playwright CDN is outside the allowed network). Specs are committed; run `npm run build:demo && npm run test:e2e:demo` where a browser exists. Audit A11 flakiness also remains open. |
+| Full appliance E2E suite (`playwright.config.ts`, `playwright.appliance.config.ts`) | Not run here (needs a live appliance/hub); the demo suite (16/16) ran green against the static demo build. Audit A11 flakiness also remains open. |
 | Physical KNX / Shelly / HA / MQTT hardware | No lab hardware in this environment (unchanged from HARDWARE_TEST_MATRIX.md) |
 | Zigbee pairing with a real coordinator, Matter commissioning | No native stack yet — demo simulations only, labelled (ZIGBEE_INTEGRATION.md, MATTER_INTEGRATION.md) |
 | Android on a device, Windows installer on desktop Windows, iOS | No devices/signing here; Android has no release key yet; the Hub installer is CI-verified on Windows Server 2022 only; no IPA is or will be offered without Apple signing |

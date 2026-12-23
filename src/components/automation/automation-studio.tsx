@@ -295,8 +295,8 @@ export function AutomationStudio() {
               <Input id="auto-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={t("auto.namePlaceholder")} data-testid="automation-name" />
             </div>
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold uppercase tracking-wider text-ink-300">{t("auto.trigger")}</legend>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("auto.trigger")}>
+              <legend className="text-xs font-semibold uppercase tracking-wider text-ink-300">{t("auto.triggerTitle")}</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("auto.triggerTitle")}>
                 {(["manual", "time", "device_state"] as const).map((kind) => (
                   <button key={kind} type="button" role="radio" aria-checked={draft.triggerType === kind}
                     onClick={() => setDraft({ ...draft, triggerType: kind, triggerDevice: draft.triggerDevice || controllable[0]?.id || "" })}
