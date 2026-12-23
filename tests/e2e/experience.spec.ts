@@ -80,7 +80,9 @@ test.describe("Smart Light Experience — simulation", () => {
     await page.goto("/");
     await page.getByTestId("xp-explore").click();
     await page.getByTestId("xp-on").click();
-    await expect(page.getByTestId("exec-status")).toHaveAttribute("data-state", "simulated");
+    // The sim command delay is sub-second, but event delivery on loaded 2-core CI
+    // runners occasionally stalls >10s (flake seen 2026-12-23, stuck "executing").
+    await expect(page.getByTestId("exec-status")).toHaveAttribute("data-state", "simulated", { timeout: 60_000 });
     await expect(page.getByTestId("lamp-label")).toHaveText("SIMULATION · On · 70%");
 
     await page.getByTestId("preset-25").click();
@@ -91,7 +93,7 @@ test.describe("Smart Light Experience — simulation", () => {
     await expect(page.getByTestId("brightness-confirmed")).toHaveText("Confirmed 25%");
 
     await page.getByTestId("xp-on").click();
-    await expect(page.getByTestId("exec-status")).toHaveAttribute("data-state", "already");
+    await expect(page.getByTestId("exec-status")).toHaveAttribute("data-state", "already", { timeout: 60_000 });
 
     // keyboard: one command when the value is committed
     await page.getByTestId("xp-brightness-thumb").focus();

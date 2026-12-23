@@ -12,6 +12,10 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   timeout: 60_000,
+  // Loaded 2-core CI runners with software GL regularly exceed the 5s default
+  // expectation window on heavy pages (rotating flakes, 2026-12-23). Assertions
+  // keep their teeth: the expected state must still be reached, within 15s.
+  expect: { timeout: 15_000 },
   use: {
     // Optional: point at a locally provided Chromium (e.g. in sandboxes without Playwright's CDN).
     ...(process.env.SE7ENX_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.SE7ENX_CHROMIUM_PATH } } : {}),
