@@ -9,3 +9,6 @@ docs/
 
 # Security audit probes and their raw results are not part of the deployment.
 audit/
+# NOTE: bare filenames match at ANY depth here; listing client.ts once deleted
+# src/lib/bridge/{client,contract,sse}.ts from the deployment and broke the
+# website build (module not found). Never list bare source filenames.
