@@ -370,6 +370,13 @@ class AutomationEngine:
             )
         return self.get(automation_id)
 
+    def set_enabled(self, automation_id: str, enabled: bool) -> dict[str, Any]:
+        self.get(automation_id)
+        self.db.execute(
+            "UPDATE automations SET enabled = ?, updated_at = ? WHERE id = ?", (int(enabled), self.clock(), automation_id)
+        )
+        return self.get(automation_id)
+
     def delete(self, automation_id: str) -> None:
         self.get(automation_id)
         self.db.execute("DELETE FROM automations WHERE id = ?", (automation_id,))

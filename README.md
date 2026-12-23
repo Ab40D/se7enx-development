@@ -92,6 +92,10 @@ Security: [docs/SECURITY.md](docs/SECURITY.md).
 
 | Document | For | Contents |
 | --- | --- | --- |
+| [docs/VISION.md](docs/VISION.md) · [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Everyone | Product vision and the first-run journey (demo or real Hub) |
+| [docs/ENGINEERING_STUDIO.md](docs/ENGINEERING_STUDIO.md) · [docs/KNX_ENGINEERING.md](docs/KNX_ENGINEERING.md) | Engineers, installers | Engineering Studio, KNX group addresses, DPT console, ETS handoff, Zigbee/Matter status |
+| [docs/AUTOMATION_STUDIO.md](docs/AUTOMATION_STUDIO.md) · [docs/DIGITAL_TWIN.md](docs/DIGITAL_TWIN.md) · [docs/DEVICE_MODEL.md](docs/DEVICE_MODEL.md) | Users, developers | Visual automations, scenes, notifications, Digital Twin, unified device model |
+| [docs/INSTALLATION.md](docs/INSTALLATION.md) · [docs/PROXMOX_INSTALLATION.md](docs/PROXMOX_INSTALLATION.md) · [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) · [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) | Installers, reviewers | Install paths (Proxmox VM, Linux, Windows, mobile), honest compatibility, release evidence |
 | [docs/LOCAL_DEPLOYMENT.md](docs/LOCAL_DEPLOYMENT.md) | Anyone installing SE7ENX at home | Docker Compose appliance: install, configuration, network addressing, HTTPS, backup, upgrade/rollback, troubleshooting |
 | [docs/HARDWARE_TEST_MATRIX.md](docs/HARDWARE_TEST_MATRIX.md) | Installers, reviewers | What was verified against fakes vs. real Shelly / Home Assistant / KNX equipment |
 | [CHANGELOG.md](CHANGELOG.md) | Everyone | Release notes |

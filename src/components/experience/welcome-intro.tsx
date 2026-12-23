@@ -1,9 +1,11 @@
 "use client";
 /**
- * Cinematic welcome (first visit only, "Replay intro" any time):
- *   dark stage with light reflections → original SE7ENX logo → Digital Twin room reveal →
- *   the light turns on → welcome + "Connect Your Real Light" / "Explore Simulation".
- * ~3.4 s, skippable at any moment, static when the user prefers reduced motion.
+ * Cinematic welcome — "THE BUILDING COMES ALIVE" (first visit only, "Replay intro" any time):
+ *   dark architectural blueprint appears → a golden pulse spreads from the SE7ENX Hub through
+ *   the building → lights, shutters, HVAC and sensors activate → the building becomes the
+ *   Digital Twin → SE7ENX reveal. ~8 s, skippable at any moment, never blocks direct access
+ *   to the demo, static when the user prefers reduced motion, and no sound ever autoplays:
+ *   the spoken welcome only starts if the browser allows it, otherwise a button is offered.
  *
  * The spoken welcome uses the Web Speech API. Browsers usually block speech without a user
  * gesture: then a "Play welcome" button is shown. The UI only says "Speaking…" once the browser
@@ -27,10 +29,10 @@ type Phase = 0 | 1 | 2 | 3 | 4;
 type VoiceState = "idle" | "speaking" | "done" | "blocked" | "unsupported" | "no-voice";
 
 const TIMELINE: [Phase, number][] = [
-  [1, 250],
-  [2, 1250],
-  [3, 2300],
-  [4, 3400],
+  [1, 300], // blueprint
+  [2, 2600], // golden pulse from the hub
+  [3, 5000], // devices activate, twin reveal
+  [4, 7200], // light on + SE7ENX reveal
 ];
 
 export function WelcomeIntro() {
@@ -145,8 +147,47 @@ function IntroOverlay() {
               </span>
             </div>
 
-            <div className="w-full max-w-xl">
-              <TwinRoom lit={shown >= 3} revealed={shown >= 2} label={t("intro.roomLabel")} className="drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]" />
+            <div className="relative w-full max-w-xl">
+              {/* Scene 1-2: architectural blueprint, then the hub pulse spreading through it */}
+              <div
+                aria-hidden
+                className={cn("transition-opacity duration-1000", shown >= 3 ? "pointer-events-none absolute inset-0 opacity-0" : "opacity-100")}
+                data-testid="intro-blueprint"
+                style={{ opacity: shown === 0 ? 0 : shown >= 3 ? 0 : 1 }}
+              >
+                <svg viewBox="0 0 400 240" className="w-full drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]" aria-hidden>
+                  <defs>
+                    <radialGradient id="intro-pulse" cx="50%" cy="50%" r="50%">
+                      <stop offset="0" stopColor="#f5b84b" stopOpacity="0.85" />
+                      <stop offset="0.4" stopColor="#f5b84b" stopOpacity="0.25" />
+                      <stop offset="1" stopColor="#f5b84b" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  <g fill="none" stroke="#4f8cff" strokeOpacity="0.55" strokeWidth="1">
+                    <rect x="60" y="40" width="280" height="160" />
+                    <line x1="60" y1="110" x2="340" y2="110" />
+                    <line x1="150" y1="40" x2="150" y2="110" />
+                    <line x1="240" y1="110" x2="240" y2="200" />
+                    <line x1="150" y1="150" x2="240" y2="150" />
+                    <rect x="85" y="60" width="40" height="30" strokeOpacity="0.35" />
+                    <rect x="265" y="60" width="50" height="30" strokeOpacity="0.35" />
+                    <rect x="85" y="130" width="40" height="45" strokeOpacity="0.35" />
+                    <rect x="265" y="130" width="50" height="45" strokeOpacity="0.35" />
+                  </g>
+                  <g stroke="#f5b84b" strokeOpacity={shown >= 2 ? 0.9 : 0} strokeWidth="1.2" style={{ transition: "stroke-opacity 1.2s ease 0.2s" }}>
+                    <path d="M200 110 L105 75 M200 110 L290 75 M200 110 L105 152 M200 110 L290 152 M200 110 L200 55" fill="none" />
+                  </g>
+                  <circle cx="200" cy="110" r={shown >= 2 ? 90 : 6} fill="url(#intro-pulse)" style={{ transition: "r 2s ease" }} />
+                  <circle cx="200" cy="110" r="7" fill="#f5b84b" />
+                  <g fill="#f5b84b" opacity={shown >= 2 ? 1 : 0.25} style={{ transition: "opacity 1s ease 0.8s" }}>
+                    <circle cx="105" cy="75" r="3.5" /><circle cx="290" cy="75" r="3.5" />
+                    <circle cx="105" cy="152" r="3.5" /><circle cx="290" cy="152" r="3.5" /><circle cx="200" cy="55" r="3.5" />
+                  </g>
+                </svg>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-400">{t("intro.blueprint")}</p>
+              </div>
+              {/* Scene 3-5: the building becomes the Digital Twin and comes alive */}
+              <TwinRoom lit={shown >= 4} revealed={shown >= 3} label={t("intro.roomLabel")} className="drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]" />
             </div>
 
             <div
@@ -156,6 +197,7 @@ function IntroOverlay() {
               <p id="intro-support" className="mx-auto max-w-xl text-balance text-sm leading-relaxed text-ink-200 sm:text-base">
                 {t("intro.support")}
               </p>
+              <p className="text-xs text-ink-400" dir="ltr">{t("intro.founder", { name: "Abdelkhalek Mammeri" })}</p>
               <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
                 {DEMO ? (
                   <Button variant="primary" size="lg" onClick={() => finish("home")} data-testid="intro-demo" tabIndex={shown >= 4 ? 0 : -1}>

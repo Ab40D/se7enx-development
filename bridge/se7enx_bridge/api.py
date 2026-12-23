@@ -27,6 +27,7 @@ from xknx.dpt import DPTArray, DPTBinary
 
 from . import API_VERSION, __version__
 from .api_auth import build_auth_router, identity_exception_handlers
+from .api_automations import build_automation_router
 from .api_building import build_building_router, building_exception_handlers
 from .api_commissioning import build_commissioning_router
 from .api_devices import build_device_router
@@ -36,10 +37,12 @@ from .assistant import LlmInterpreter, build_assistant_router
 from .auth import Auth, client_ip
 from .config import Settings
 from .core.audit import AuditLog
+from .core.automations import AutomationEngine
 from .core.building import BuildingService
 from .core.commissioning import CommissioningService
 from .core.db import Database
 from .core.identity import IdentityService
+from .core.notifications import NotificationService
 from .core.rbac import PERMISSIONS, RoleMatrix
 from .devices.adapters.base import AdapterCallbacks, DeviceAdapter
 from .devices.model import DeviceError
@@ -311,6 +314,12 @@ class BridgeState:
         self.auth = Auth(self.identity, lambda: self.roles, self.sessions, self.audit)
         self.building = BuildingService(self.store, self.registry)
         self.commissioning = CommissioningService(self.db)
+        # Automation Studio: notifications are pushed live; the engine commands devices only
+        # through the registry, so every safety gate for a manual click applies to it too.
+        self.notifications = NotificationService(
+            self.db, publish=lambda item: self.broker.publish("notification", item)
+        )
+        self.automations = AutomationEngine(self.db, self.registry, self.notifications.notify)
         knx.on_status(lambda st: self.broker.publish("knx.status", st.to_dict()))
         knx.on_value(lambda ga, gv: self.broker.publish("ga.value", {"ga": ga}))
 
@@ -408,6 +417,7 @@ def create_app(
             log.info("Allowed hosts: %s (same-origin requests accepted)", ", ".join(settings.allowed_hosts))
         await knx_service.start()
         await state.registry.start()
+        state.automations.start(state.broker)
         state.roles = RoleMatrix(state.store.config.roles)
         await apply_stored_interface(settings, knx_service, state.registry)
         if state.identity.count_users() == 0:
@@ -434,6 +444,7 @@ def create_app(
             rotator.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await rotator
+            await state.automations.stop()
             await state.registry.stop()
             await knx_service.stop()
             await interpreter.aclose()
@@ -872,6 +883,11 @@ def create_app(
                         yield sse("light.command", ev.data)
                     elif ev.type in ("device.state", "device.removed", "integration.status", "safety"):
                         yield sse(ev.type, ev.data)  # hub-wide device events, visible to every session
+                    elif ev.type == "notification":
+                        if NotificationService.visible_to(
+                            str(ev.data.get("audience", "all")), session.user_id, session.permissions
+                        ):
+                            yield sse("notification", ev.data)
                     elif ev.type in ("catalog.changed", "nodered.event") and "integration.view" in session.permissions:
                         yield sse(ev.type, ev.data)  # every HA entity: only for roles that may see the catalog
             finally:
@@ -918,6 +934,9 @@ def create_app(
         build_commissioning_router(
             auth=auth, registry=state.registry, commissioning=state.commissioning, ledger=state.audit, limit=limit
         )
+    )
+    app.include_router(
+        build_automation_router(state.auth, state.automations, state.notifications, state.audit)
     )
     app.include_router(build_knx_interface_router(settings, knx_service, state.registry, require, limit))
     app.include_router(build_assistant_router(interpreter, require, limit, stt))

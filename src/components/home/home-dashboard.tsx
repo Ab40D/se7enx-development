@@ -42,6 +42,8 @@ import { APPLIANCE, useHub, type CommandResultView } from "@/lib/hub/hub-store";
 import { COLOR_PRESETS, commonOps, presetSwatch, rgbToHex } from "@/lib/hub/light-model";
 import { useFavorites } from "@/lib/hub/use-favorites";
 import { useT } from "@/lib/i18n";
+import { DEMO } from "@/lib/demo/config";
+import { ProductSections } from "@/components/site/product-sections";
 import { useUi } from "@/lib/state/ui-store";
 import { cn } from "@/lib/utils";
 
@@ -691,6 +693,7 @@ export function HomeDashboard() {
       </div>
 
       {selecting && selectedDevices.length ? <GroupBar selected={selectedDevices} onClear={() => setSelected([])} /> : null}
+      {DEMO ? <ProductSections /> : null}
       <DeviceDialog id={openId} onClose={() => setOpenId(null)} />
       {canConfigure ? <AddDeviceDialog open={adding} onOpenChange={setAdding} /> : null}
     </div>

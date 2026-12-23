@@ -40,6 +40,7 @@ export const DEMO_PERMISSIONS = [
   "device.control_sensitive",
   "scene.run",
   "automation.view",
+  "automation.edit",
   "automation.run",
   "safety.stop",
   "safety.release",
@@ -55,6 +56,67 @@ const clamp = (v: number, min = 0, max = 100) => Math.max(min, Math.min(max, v))
 const error = (status: number, code: string, message: string): DemoResponse => ({ status, body: { error: { code, message } } });
 const ok = (body: unknown): DemoResponse => ({ status: 200, body });
 
+export interface DemoTraceStep { step: string; ok: boolean; detail: string }
+export interface DemoCommandAction { type: "command"; deviceId: string; command: HubCommand; params?: Record<string, unknown> }
+export type DemoAction = DemoCommandAction | { type: "scene"; sceneId: string } | { type: "notify"; level: "info" | "warning" | "critical"; title: string; body?: string } | { type: "delay"; seconds: number };
+export interface DemoAutomation {
+  id: string; name: string; enabled: boolean;
+  definition: {
+    triggers: ({ type: "manual" } | { type: "time"; at: string; days?: string[] } | { type: "device_state"; deviceId: string; property: string; equals?: unknown; above?: number; below?: number })[];
+    conditions: ({ type: "time_window"; after: string; before: string } | { type: "device_state"; deviceId: string; property: string; equals?: unknown })[];
+    actions: DemoAction[]; cooldownS?: number;
+  };
+  updatedAt: string; lastRun: { status: string; at: string; kind: string } | null;
+}
+export interface DemoRun { id: number; automationId: string; kind: string; trigger: string; status: string; startedAt: string; finishedAt: string; trace: DemoTraceStep[]; actor: string }
+export interface DemoHubScene { id: string; name: string; actions: DemoCommandAction[]; updatedAt: string }
+
+const DEMO_AUTOMATIONS: DemoAutomation[] = [
+  {
+    id: "auto-demo-morning", name: "Morning routine (simulated)", enabled: true, updatedAt: "2026-01-01T07:00:00.000Z", lastRun: null,
+    definition: {
+      triggers: [{ type: "time", at: "07:00" }], conditions: [],
+      actions: [
+        { type: "command", deviceId: "demo-living-blind", command: "set_position", params: { position: 100 } },
+        { type: "command", deviceId: "demo-living-light", command: "set_brightness", params: { brightness: 70 } },
+        { type: "command", deviceId: "demo-thermostat", command: "set_temperature", params: { temperature: 21 } },
+      ], cooldownS: 30,
+    },
+  },
+  {
+    id: "auto-demo-motion", name: "Entrance motion lighting (simulated)", enabled: true, updatedAt: "2026-01-01T07:00:00.000Z", lastRun: null,
+    definition: {
+      triggers: [{ type: "device_state", deviceId: "demo-motion", property: "on", equals: true }],
+      conditions: [{ type: "time_window", after: "06:00", before: "23:59" }],
+      actions: [{ type: "command", deviceId: "demo-entrance-light", command: "set_brightness", params: { brightness: 80 } }], cooldownS: 30,
+    },
+  },
+  {
+    id: "auto-demo-leaving", name: "Leaving home (simulated)", enabled: false, updatedAt: "2026-01-01T07:00:00.000Z", lastRun: null,
+    definition: {
+      triggers: [{ type: "manual" }], conditions: [],
+      actions: [
+        { type: "command", deviceId: "demo-living-light", command: "turn_off" },
+        { type: "command", deviceId: "demo-living-blind", command: "close" },
+        { type: "command", deviceId: "demo-alarm", command: "alarm_arm", params: { mode: "away" } },
+        { type: "notify", level: "info", title: "Away mode armed (simulated)" },
+      ], cooldownS: 30,
+    },
+  },
+];
+
+const DEMO_HUB_SCENES: DemoHubScene[] = [
+  { id: "scene-demo-welcome", name: "Welcome (simulated)", updatedAt: "2026-01-01T07:00:00.000Z", actions: [
+    { type: "command", deviceId: "demo-entrance-light", command: "turn_on" },
+    { type: "command", deviceId: "demo-living-light", command: "set_brightness", params: { brightness: 70 } },
+  ] },
+  { id: "scene-demo-night", name: "Good night (simulated)", updatedAt: "2026-01-01T07:00:00.000Z", actions: [
+    { type: "command", deviceId: "demo-living-light", command: "turn_off" },
+    { type: "command", deviceId: "demo-living-blind", command: "close" },
+    { type: "command", deviceId: "demo-front-lock", command: "lock" },
+  ] },
+];
+
 export class DemoHub {
   private devices = new Map<string, DeviceRuntime>();
   private subscribers = new Set<Emit>();
@@ -62,6 +124,11 @@ export class DemoHub {
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private coverTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private preferences: Record<string, unknown> = {};
+  private automations: DemoAutomation[] = [];
+  private automationRuns = new Map<string, DemoRun[]>();
+  private hubScenes: DemoHubScene[] = [];
+  private runningAutomations = new Set<string>();
+  private evaluatingTriggers = false;
   private safety: { active: boolean; since?: string; by?: string } = { active: false };
   private nextNotice = 1;
   notices: DemoNotice[] = [];
@@ -74,6 +141,9 @@ export class DemoHub {
     this.devices = new Map(demoDevices().map((spec) => [spec.id, { spec, state: structuredClone(spec.state), requestedAt: null, reportedAt: iso() }]));
     this.safety = { active: false };
     this.notices = [];
+    this.automations = structuredClone(DEMO_AUTOMATIONS);
+    this.automationRuns = new Map();
+    this.hubScenes = structuredClone(DEMO_HUB_SCENES);
     this.notify("welcome", "info");
   }
 
@@ -219,6 +289,9 @@ export class DemoHub {
       return ok(this.safety);
     }
 
+    const automationResponse = this.automationRoutes(method, path, body);
+    if (automationResponse) return automationResponse;
+
     const match = /^\/devices\/([\w-]+)(\/commands|\/refresh)?$/.exec(path);
     if (match) {
       const d = this.devices.get(match[1]!);
@@ -248,6 +321,10 @@ export class DemoHub {
     d.reportedAt = iso();
     this.publishDevice(d.spec.id);
     this.updatePower();
+    if (!this.evaluatingTriggers) {
+      this.evaluatingTriggers = true;
+      try { this.evaluateDeviceTriggers(d.spec.id); } finally { this.evaluatingTriggers = false; }
+    }
   }
 
   private apply(d: DeviceRuntime, command: HubCommand, params: Record<string, unknown>): DemoResponse | null {
@@ -365,6 +442,185 @@ export class DemoHub {
         return null;
       default:
         return error(422, "UNSUPPORTED_COMMAND", "Not simulated in the demo.");
+    }
+  }
+
+  // ---------------------------------------------------------------- automations (simulated)
+  // Same shapes as the real hub's Automation Studio API. Commands run against the simulated
+  // devices above; a run never touches hardware. Device-state triggers are evaluated whenever
+  // a simulated device reports a new state (see touch()).
+
+  private automationRoutes(method: string, path: string, body: Record<string, unknown>): DemoResponse | null {
+    if (path === "/automations" && method === "GET") return ok({ automations: this.automations, scenes: this.hubScenes });
+    if (path === "/automations" && method === "POST") {
+      const problem = this.validateAutomation(body);
+      if (problem) return problem;
+      const saved: DemoAutomation = {
+        id: `auto-demo-${this.automations.length + 1}-${Date.now().toString(36)}`,
+        name: String(body.name ?? "Automation"),
+        enabled: body.enabled !== false,
+        definition: body.definition as DemoAutomation["definition"],
+        updatedAt: iso(),
+        lastRun: null,
+      };
+      this.automations = [...this.automations, saved];
+      return { status: 201, body: saved };
+    }
+    if (path === "/scenes" && method === "GET") return ok({ scenes: this.hubScenes });
+    if (path === "/scenes" && method === "POST") {
+      const actions = body.actions as DemoCommandAction[] | undefined;
+      if (!Array.isArray(actions) || !actions.length) return error(422, "AUTOMATION_INVALID", "A scene needs at least one action.");
+      const saved: DemoHubScene = { id: `scene-demo-${Date.now().toString(36)}`, name: String(body.name ?? "Scene"), actions, updatedAt: iso() };
+      this.hubScenes = [...this.hubScenes, saved];
+      return { status: 201, body: saved };
+    }
+    if (path === "/notifications" && method === "GET") {
+      return ok({
+        notifications: this.notices.map((n) => ({
+          id: n.id, at: new Date(n.at).toISOString(), level: n.level, category: "demo",
+          title: n.subject ? `${n.kind}: ${n.subject}` : n.kind, body: "Simulated demo notification.", target: null, audience: "all", read: n.read,
+        })),
+        unread: this.notices.filter((n) => !n.read).length,
+      });
+    }
+    if (path === "/notifications/read" && method === "POST") {
+      this.markNoticesRead();
+      return ok({ unread: 0 });
+    }
+    const sceneRun = /^\/scenes\/([\w-]+)\/run$/.exec(path);
+    if (sceneRun && method === "POST") {
+      const scene = this.hubScenes.find((x) => x.id === sceneRun[1]);
+      if (!scene) return error(404, "SCENE_NOT_FOUND", "No such demo scene.");
+      const trace: DemoTraceStep[] = [];
+      let failed = false;
+      scene.actions.forEach((a, i) => {
+        if (body.dryRun === true) { trace.push({ step: `actions.${i}`, ok: true, detail: `would send ${a.command} to ${a.deviceId} (simulated)` }); return; }
+        const step = this.runCommandAction(a, `actions.${i}`);
+        trace.push(step);
+        if (!step.ok) failed = true;
+      });
+      return ok({ scene: scene.id, status: body.dryRun === true ? "dry_run" : failed ? "failed" : "succeeded", trace });
+    }
+    const sceneDelete = /^\/scenes\/([\w-]+)$/.exec(path);
+    if (sceneDelete && method === "DELETE") {
+      this.hubScenes = this.hubScenes.filter((x) => x.id !== sceneDelete[1]);
+      return { status: 204, body: null };
+    }
+    const auto = /^\/automations\/([\w-]+)(\/run|\/runs|\/enabled)?$/.exec(path);
+    if (!auto) return null;
+    const existing = this.automations.find((a) => a.id === auto[1]);
+    if (!existing) return error(404, "AUTOMATION_NOT_FOUND", "No such demo automation.");
+    if (method === "PUT" && !auto[2]) {
+      const problem = this.validateAutomation(body);
+      if (problem) return problem;
+      existing.name = String(body.name ?? existing.name);
+      existing.enabled = body.enabled !== false;
+      existing.definition = body.definition as DemoAutomation["definition"];
+      existing.updatedAt = iso();
+      return ok(existing);
+    }
+    if (method === "DELETE" && !auto[2]) {
+      this.automations = this.automations.filter((a) => a.id !== existing.id);
+      return { status: 204, body: null };
+    }
+    if (method === "POST" && auto[2] === "/enabled") {
+      existing.enabled = body.enabled === true;
+      return ok(existing);
+    }
+    if (method === "GET" && auto[2] === "/runs") return ok({ runs: this.automationRuns.get(existing.id) ?? [] });
+    if (method === "POST" && auto[2] === "/run") return ok(this.executeAutomation(existing, "manual", body.dryRun === true));
+    return null;
+  }
+
+  private validateAutomation(body: Record<string, unknown>): DemoResponse | null {
+    const defn = body.definition as DemoAutomation["definition"] | undefined;
+    if (!defn || !Array.isArray(defn.triggers) || !defn.triggers.length || !Array.isArray(defn.actions) || !defn.actions.length) {
+      return error(422, "AUTOMATION_INVALID", "definition: an automation needs at least one trigger and one action.");
+    }
+    for (const a of defn.actions) {
+      if (a.type === "command") {
+        const d = this.devices.get(a.deviceId);
+        if (!d) return error(422, "AUTOMATION_INVALID", `actions: unknown device '${a.deviceId}'.`);
+        if (!d.spec.commands.includes(a.command)) return error(422, "AUTOMATION_INVALID", `actions: ${d.spec.name} does not support '${a.command}'.`);
+      }
+    }
+    return null;
+  }
+
+  private runCommandAction(a: DemoCommandAction, step: string): DemoTraceStep {
+    const d = this.devices.get(a.deviceId);
+    if (!d) return { step, ok: false, detail: `unknown device ${a.deviceId}` };
+    const problem = this.apply(d, a.command, a.params ?? {});
+    if (problem) return { step, ok: false, detail: `${d.spec.name}: command refused` };
+    this.touch(d);
+    return { step, ok: true, detail: `${d.spec.name}: ${a.command} → simulated` };
+  }
+
+  private executeAutomation(auto: DemoAutomation, trigger: string, dry: boolean): DemoRun {
+    const trace: DemoTraceStep[] = [{ step: "trigger", ok: true, detail: trigger }];
+    let status = dry ? "dry_run" : "succeeded";
+    for (const [i, c] of (auto.definition.conditions ?? []).entries()) {
+      let passed = true;
+      let detail: string = c.type;
+      if (c.type === "time_window") {
+        const now = new Date();
+        const cur = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        passed = c.after <= c.before ? c.after <= cur && cur < c.before : cur >= c.after || cur < c.before;
+        detail = `${cur} in ${c.after}-${c.before}`;
+      } else if (c.type === "device_state") {
+        const d = this.devices.get(c.deviceId);
+        const value = d ? d.state[c.property] : undefined;
+        passed = c.equals === undefined || value === c.equals;
+        detail = `${c.deviceId}.${c.property} = ${JSON.stringify(value)}`;
+      }
+      trace.push({ step: `conditions.${i}`, ok: passed, detail });
+      if (!passed) status = "conditions_not_met";
+    }
+    if (status !== "conditions_not_met") {
+      for (const [i, a] of auto.definition.actions.entries()) {
+        const step = `actions.${i}`;
+        if (a.type === "delay") { trace.push({ step, ok: true, detail: `${dry ? "would wait" : "wait (simulated, not actually delayed)"} ${a.seconds} s` }); continue; }
+        if (a.type === "notify") { trace.push({ step, ok: true, detail: `${dry ? "would notify" : "notified"}: ${a.title}` }); if (!dry) this.notify("scene", a.level === "critical" ? "critical" : a.level === "warning" ? "warning" : "info", a.title); continue; }
+        if (a.type === "scene") {
+          const scene = this.hubScenes.find((x) => x.id === a.sceneId);
+          if (!scene) { trace.push({ step, ok: false, detail: `unknown scene ${a.sceneId}` }); status = "failed"; break; }
+          if (dry) { trace.push({ step, ok: true, detail: `would run scene ${scene.name}` }); continue; }
+          let failed = false;
+          for (const sa of scene.actions) if (!this.runCommandAction(sa, step).ok) failed = true;
+          trace.push({ step, ok: !failed, detail: `scene ${scene.name}` });
+          if (failed) { status = "failed"; break; }
+          continue;
+        }
+        if (dry) { trace.push({ step, ok: true, detail: `would send ${a.command} to ${a.deviceId} (simulated)` }); continue; }
+        const result = this.runCommandAction(a, step);
+        trace.push(result);
+        if (!result.ok) { status = "failed"; break; }
+      }
+    }
+    const run: DemoRun = { id: Date.now(), automationId: auto.id, kind: dry ? "dry_run" : "manual", trigger, status, startedAt: iso(), finishedAt: iso(), trace, actor: "Demo visitor" };
+    auto.lastRun = { status, at: run.startedAt, kind: run.kind };
+    this.automationRuns.set(auto.id, [run, ...(this.automationRuns.get(auto.id) ?? [])].slice(0, 20));
+    return run;
+  }
+
+  /** Device-state triggers fire on reported changes, like the real engine. */
+  private evaluateDeviceTriggers(changedId: string): void {
+    for (const auto of this.automations) {
+      if (!auto.enabled || this.runningAutomations.has(auto.id)) continue;
+      for (const trigger of auto.definition.triggers) {
+        if (trigger.type !== "device_state" || trigger.deviceId !== changedId) continue;
+        const d = this.devices.get(changedId);
+        if (!d) continue;
+        const value = trigger.property === "connection" ? "online" : d.state[trigger.property];
+        const matches =
+          (trigger.equals === undefined || value === trigger.equals) &&
+          (trigger.above === undefined || (typeof value === "number" && value > trigger.above)) &&
+          (trigger.below === undefined || (typeof value === "number" && value < trigger.below));
+        if (matches) {
+          this.runningAutomations.add(auto.id);
+          try { this.executeAutomation(auto, `${changedId}.${trigger.property}`, false); } finally { this.runningAutomations.delete(auto.id); }
+        }
+      }
     }
   }
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## Community Preview RC — 2026-12-23
+
+- **Automation Studio (real):** the hub's automation engine and notification store are now
+  wired to an authenticated, permission-checked API (`/api/v1/automations`, `/scenes`,
+  `/notifications`) with compile-on-save validation, dry-run, execution traces, run history,
+  scenes and live notification events. New visual editor (TRIGGERS → CONDITIONS → ACTIONS).
+- **Demo parity:** the in-browser demo hub implements the same automation/scene/notification
+  API against simulated devices, with seeded Morning / Motion-lighting / Leaving-home
+  automations, device-state triggers and an execution trace.
+- **Engineering Studio:** new Studio tab — KNX group-address project editor (validation,
+  CSV import/export, browser-local), DPT command/test console (dry-run), group monitor
+  (simulated in demo, honestly unwired on a real hub), Zigbee pairing and Matter
+  commissioning demonstrations (labelled simulations), and a compatibility catalogue.
+- **Cinematic introduction:** "THE BUILDING COMES ALIVE" — blueprint → hub pulse → devices
+  activate → Digital Twin → SE7ENX reveal, ~8 s, first-visit only, skippable, reduced-motion
+  and no-autoplay-sound safe.
+- **Website sections:** product, downloads (no fake buttons) and community sections below the
+  demo building, with founder attribution.
+- **Docs:** VISION, ENGINEERING_STUDIO, KNX_ENGINEERING, ZIGBEE/MATTER integration,
+  DEVICE_MODEL, DEVICE_DISCOVERY, AUTOMATION_STUDIO, DIGITAL_TWIN, INSTALLATION set,
+  GETTING_STARTED, INTEGRATIONS, COMPATIBILITY, COMMUNITY, RELEASE_READINESS; Proxmox VM
+  installer script that refuses to run on the hypervisor.
+
+
 ## Unreleased
 
 ### Added: SE7ENX Core foundation (M1 of the Building OS roadmap)

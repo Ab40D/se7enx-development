@@ -3,7 +3,7 @@
 // Must stay first: in the demo build it installs the in-browser hub before any request is made.
 import "@/lib/demo/install";
 
-import { Boxes, Cable, History, House, Lightbulb, Mic, ScrollText, Settings, SlidersHorizontal, Hand } from "lucide-react";
+import { Boxes, Cable, History, House, Lightbulb, Mic, ScrollText, Settings, SlidersHorizontal, Hand, Workflow, Wrench } from "lucide-react";
 import { Direction } from "radix-ui";
 import { useEffect, useRef } from "react";
 import { ActivityPanel } from "@/components/activity/activity-panel";
@@ -16,6 +16,8 @@ import { CameraRuntime } from "@/components/gesture/camera-runtime";
 import { ExperiencePanel } from "@/components/experience/experience-panel";
 import { WelcomeIntro } from "@/components/experience/welcome-intro";
 import { Header } from "@/components/header";
+import { AutomationStudio } from "@/components/automation/automation-studio";
+import { EngineeringStudio } from "@/components/studio/engineering-studio";
 import { HomeDashboard } from "@/components/home/home-dashboard";
 import { DevicesPanel } from "@/components/hub/devices-panel";
 import { LampStage } from "@/components/lamp/lamp-stage";
@@ -169,6 +171,14 @@ export function AppShell() {
                   <Boxes className="h-4 w-4" aria-hidden />
                   {t("tabs.devices")}
                 </TabsTrigger>
+                <TabsTrigger value="automations">
+                  <Workflow className="h-4 w-4" aria-hidden />
+                  {t("tabs.automations")}
+                </TabsTrigger>
+                <TabsTrigger value="studio">
+                  <Wrench className="h-4 w-4" aria-hidden />
+                  {t("tabs.studio")}
+                </TabsTrigger>
                 <TabsTrigger
                   value="history"
                   badge={historyCount ? <span className="font-mono text-[10px] text-ink-400">{Math.min(historyCount, 99)}</span> : null}
@@ -214,6 +224,12 @@ export function AppShell() {
               </TabsContent>
               <TabsContent value="devices">
                 <DevicesPanel />
+              </TabsContent>
+              <TabsContent value="automations">
+                <AutomationStudio />
+              </TabsContent>
+              <TabsContent value="studio">
+                <EngineeringStudio />
               </TabsContent>
               <TabsContent value="history">
                 <HistoryPanel />

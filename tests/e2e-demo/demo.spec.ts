@@ -55,3 +55,37 @@ test("shows founder attribution and works right to left in Arabic", async ({ pag
   await expect(page.locator("[dir=rtl]").first()).toBeVisible();
   await expect(page.getByTestId("demo-bar")).toContainText("محاكاة");
 });
+
+test("Automation Studio runs a simulated automation with a visible trace", async ({ page }) => {
+  await page.getByRole("tab", { name: "Automations" }).click();
+  await expect(page.getByTestId("automation-studio")).toBeVisible();
+  await expect(page.getByTestId("automation-auto-demo-morning")).toBeVisible();
+  await page.getByTestId("automation-dry-auto-demo-morning").click();
+  await expect(page.getByTestId("automation-trace")).toContainText("would send");
+  await page.getByTestId("automation-run-auto-demo-leaving").click();
+  await expect(page.getByTestId("automation-auto-demo-leaving")).toContainText("succeeded");
+});
+
+test("Engineering Studio validates the KNX project and simulates pairing", async ({ page }) => {
+  await page.getByRole("tab", { name: "Studio" }).click();
+  await expect(page.getByTestId("engineering-studio")).toBeVisible();
+  await expect(page.getByTestId("knx-project")).toContainText("0/0/1");
+  await page.getByTestId("knx-write").click();
+  await expect(page.getByTestId("knx-console-log")).toContainText("GroupValueWrite");
+  await page.getByTestId("studio-tab-zigbee").click();
+  await expect(page.getByTestId("zigbee-demo")).toContainText("simulated");
+  await page.getByTestId("zigbee-open").click();
+  await expect(page.getByTestId("zigbee-found")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("studio-tab-matter").click();
+  await page.getByTestId("matter-code").fill("12345678901");
+  await page.getByTestId("matter-commission").click();
+  await expect(page.getByTestId("matter-steps")).toContainText("simulated");
+  await page.getByTestId("studio-tab-compatibility").click();
+  await expect(page.getByTestId("compatibility-table")).toContainText("Matter");
+});
+
+test("website sections present the product, downloads and founder honestly", async ({ page }) => {
+  await expect(page.getByTestId("site-hub")).toBeVisible();
+  await expect(page.getByTestId("site-downloads")).toContainText("checksums");
+  await expect(page.getByTestId("product-sections")).toContainText("Abdelkhalek Mammeri");
+});
