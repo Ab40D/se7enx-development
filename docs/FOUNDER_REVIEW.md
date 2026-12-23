@@ -78,7 +78,9 @@ git push origin v0.1.0  # triggers .github/workflows/release.yml
 The workflow then, with no manual steps: re-runs the full test suites, then builds (Linux
 images `se7enx-hub-VERSION-linux-amd64.tar.gz` and `-arm64.tar.gz` plus the compose file,
 smoke-tested; Android `SE7ENX-VERSION.apk` — **fails by design if the ANDROID_* secrets are
-missing**; Windows `SE7ENX-Hub-Setup-*.exe`, install/health/restart/update/uninstall
+absent (the step warns and adds an `ANDROID-UNAVAILABLE.txt` notice instead of failing the
+release — signed APKs start shipping the moment the secrets exist); Windows
+`SE7ENX-Windows-Hub-x64-Setup-VERSION.exe`, install/health/restart/update/uninstall
 smoke-tested on windows-2022; demo site `SE7ENX-demo-site-VERSION.tar.gz`), then generates
 `SHA256SUMS.txt` and release notes (`scripts/release-notes.sh`), then publishes everything
 to the downloads repository's GitHub Release. Nothing is published if any earlier job
@@ -130,7 +132,7 @@ run `sha256sum -c SHA256SUMS.txt --ignore-missing` on a downloaded set.
 | G1 | ~~`LICENSE` approval~~ **RESOLVED 2026-12-23** | The founder explicitly approved MIT. `LICENSE` (MIT, Copyright (c) 2026 Abdelkhalek Mammeri) matches `package.json` / `pyproject.toml`; third-party notices preserved; contributor copyright is not transferred by MIT (see `GOVERNANCE.md`). |
 | G2 | Canonical public repository undecided | Inspected 2026-12-23 (read-only): `Ab40D/se7enx` (public) is the founder's **personal portfolio website**, not product source — never overwrite it. `Ab40D/NEXORA` (public) holds overlapping earlier MIT code. The only product source is private `Ab40D/se7enx-development`. **Recommendation:** make `se7enx-development` public at launch (history preserved) or publish the approved source from it; keep portfolio and NEXORA untouched. Founder confirms. |
 | G3 | Downloads repository does not exist | Verified via `gh` 2026-12-23: `Ab40D/se7enx-downloads` resolves to nothing, so the Download Center button and `release.yml` would 404/fail. Create it (Step 1.2) or set `DOWNLOADS_REPO`. |
-| G4 | Android release signing secrets absent | `release.yml` runs with `require_signing: true` and fails by design without `ANDROID_KEYSTORE_*`. Generate the keystore, store it offline, add the four secrets. Debug APKs are CI-only and named `-TEST-debug-signed`; they must never be published as releases. |
+| G4 | Android release signing secrets absent | Without `ANDROID_KEYSTORE_*` the release now publishes **without** an APK and says so in its notes (`ANDROID-UNAVAILABLE.txt`); adding the founder keystore (four secrets, keystore kept offline) enables the signed `SE7ENX-Android-VERSION.apk` in later releases. Debug APKs stay CI-only (`-TEST-debug-signed`) and are never published. |
 | G5 | Tool-grade secret scan not yet run | This session's pattern scan of all commits was clean, but the gating standard before exposing history is `gitleaks detect --log-opts=--all` plus an Actions-log/artifact review (Step 2.1). |
 | G6 | GitHub hardening not applied | Branch protection, secret scanning/push protection, private vulnerability reporting, Dependabot alerts, `release` environment — repository settings only the owner can set (Step 1.3-1.4). |
 | G7 | No release version/tag chosen | By instruction nothing was tagged. The founder picks the version (suggested first public tag: `v0.1.0`) and pushes it (Step 3). |

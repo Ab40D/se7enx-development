@@ -2,6 +2,14 @@
 
 ## Community Preview RC — 2026-12-23
 
+_Launch execution (same day):_ artifact names aligned to the official product files
+(`SE7ENX-Windows-Hub-x64-Setup-VERSION.exe`, `SE7ENX-Android-VERSION.apk`); the release no
+longer dies when Android signing secrets are absent — it publishes the verified artifacts
+with an explicit `ANDROID-UNAVAILABLE.txt` notice and matching release-notes rows
+(`scripts/release-notes.sh` now builds its table from the actual artifacts). Full-history
+secret scan (all revisions, token patterns + tracked-file inventory): clean; only generic
+example addresses (e.g. in docs/UI hints) and RFC1918/CIDR definitions present.
+
 _Launch preparation (same day):_ **MIT licence approved by the founder** (blocker G1
 closed). Website: cinematic hero with an original architectural visual and the slogan
 "Give Your Building a Digital Life.", founder section with the verified GitHub/LinkedIn/
