@@ -101,12 +101,14 @@ test("camera: no setup code — guest opens the Gesture tab and Enable camera st
   await expect(page.getByTestId("camera-dock")).toHaveCount(0);
 
   await enable.click();
-  await expect(page.getByTestId("camera-dock")).toBeVisible();
+  // Software-GL camera startup on loaded 2-core CI runners can exceed 5s (flake
+  // seen 2026-12-23): the dock appears once the stream pipeline starts.
+  await expect(page.getByTestId("camera-dock")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Camera on", { exact: true })).toBeVisible({ timeout: 90_000 }); // stream + hand model running
   expect(await requests(), "exactly one camera request, from the click").toBe(1);
   await expect(page.getByTestId("diag-permission")).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
   await expect(page.getByTestId("diag-devices")).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
-  await expect(page.getByTestId("camera-diagnostics")).toContainText(/\d+×\d+/); // live stream resolution
+  await expect(page.getByTestId("camera-diagnostics")).toContainText(/\d+×\d+/, { timeout: 30_000 }); // live stream resolution
 
   if (haveVideo) {
     // gesture detection is unchanged: the default "Lights" profile maps thumb up → turn on
