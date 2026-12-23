@@ -61,6 +61,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: scripts/ci-run.sh docker build -t se7enx/hub:ci .
@@ -72,5 +73,14 @@ jobs:
       - run: npx playwright test -c playwright.appliance.config.ts --reporter=list,github
         env:
           APPLIANCE_PAIRING_CODE: APPL-TEST1
-      - if: failure()
-        run: scripts/ci-run.sh sh -c "docker logs hub 2>&1; false"
+      - name: TEMPORARY baseline camera check
+        if: always()
+        run: |
+          docker rm -f hub
+          mkdir /tmp/base && git archive ea9e794 | tar x -C /tmp/base && sed -i 's/ next-env.d.ts / /' /tmp/base/Dockerfile
+          docker build -t se7enx/hub:base /tmp/base
+          docker run -d --name hub -p 127.0.0.1:8787:8787 -e SE7ENX_SAMPLE_DEVICES=true -e SE7ENX_PAIRING_CODE=APPL-TEST1 se7enx/hub:base
+          timeout 90 sh -c 'until curl -fs http://127.0.0.1:8787/api/v1/health; do sleep 2; done'
+          if APPLIANCE_PAIRING_CODE=APPL-TEST1 npx playwright test -c playwright.appliance.config.ts camera-guest; then
+            echo "::error title=BASELINE::camera-guest PASSES on the base commit"; else
+            echo "::error title=BASELINE::camera-guest FAILS on the base commit"; fi
