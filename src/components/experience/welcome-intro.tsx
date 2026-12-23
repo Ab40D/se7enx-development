@@ -10,11 +10,12 @@
  * actually started speaking.
  */
 import { Dialog } from "radix-ui";
-import { Cable, FlaskConical, Play, RotateCcw, Volume2, X } from "lucide-react";
+import { Cable, FlaskConical, House, Play, RotateCcw, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { speak, stopSpeaking } from "@/lib/assistant/speech";
+import { DEMO } from "@/lib/demo/config";
 import { useReducedMotion } from "@/lib/device";
 import { useExperience } from "@/lib/experience/store";
 import { useT } from "@/lib/i18n";
@@ -77,7 +78,7 @@ function IntroOverlay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening / replay
   }, [run]);
 
-  const finish = (next?: "connect" | "simulation") => {
+  const finish = (next?: "connect" | "simulation" | "home") => {
     stopSpeaking();
     closeIntro();
     if (next === "simulation") {
@@ -85,6 +86,8 @@ function IntroOverlay() {
       setTab("experience");
     } else if (next === "connect") {
       setTab("connect");
+    } else if (next === "home") {
+      setTab("home");
     }
   };
 
@@ -154,10 +157,17 @@ function IntroOverlay() {
                 {t("intro.support")}
               </p>
               <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
-                <Button variant="primary" size="lg" onClick={() => finish("connect")} data-testid="intro-connect" tabIndex={shown >= 4 ? 0 : -1}>
-                  <Cable className="h-5 w-5" aria-hidden />
-                  {t("intro.connect")}
-                </Button>
+                {DEMO ? (
+                  <Button variant="primary" size="lg" onClick={() => finish("home")} data-testid="intro-demo" tabIndex={shown >= 4 ? 0 : -1}>
+                    <House className="h-5 w-5" aria-hidden />
+                    {t("demo.introOpen")}
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" onClick={() => finish("connect")} data-testid="intro-connect" tabIndex={shown >= 4 ? 0 : -1}>
+                    <Cable className="h-5 w-5" aria-hidden />
+                    {t("intro.connect")}
+                  </Button>
+                )}
                 <Button variant="outline" size="lg" onClick={() => finish("simulation")} data-testid="intro-explore" tabIndex={shown >= 4 ? 0 : -1}>
                   <FlaskConical className="h-5 w-5" aria-hidden />
                   {t("intro.explore")}

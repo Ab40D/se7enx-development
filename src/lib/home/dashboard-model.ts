@@ -3,6 +3,7 @@
  * filters over the hub's device list. Data-driven: a newly configured device appears without any
  * frontend change. Unknown/offline state is never shown as on/open.
  */
+import { asset } from "@/lib/demo/config";
 import type { HubDevice } from "@/lib/hub/contract";
 import { reportedLook, rgbToHex } from "@/lib/hub/light-model";
 
@@ -225,19 +226,19 @@ export function deviceImage(d: Pick<HubDevice, "type" | "constraints" | "meta">)
   switch (d.type) {
     case "light": {
       const kind = typeof d.constraints.lightKind === "string" ? d.constraints.lightKind : null;
-      return kind === "onoff" || kind === "dimmable" || kind === "ct" ? "/devices/bulb.webp" : "/devices/pendant.webp";
+      return kind === "onoff" || kind === "dimmable" || kind === "ct" ? asset("/devices/bulb.webp") : asset("/devices/pendant.webp");
     }
     case "outlet":
-      return "/devices/plug.webp";
+      return asset("/devices/plug.webp");
     case "switch":
-      return cls === "outlet" ? "/devices/plug.webp" : "/devices/relay.webp";
+      return cls === "outlet" ? asset("/devices/plug.webp") : asset("/devices/relay.webp");
     case "cover":
-      return cls === "garage" || cls === "gate" || cls === "door" ? "/devices/garage.webp" : "/devices/shutter.webp";
+      return cls === "garage" || cls === "gate" || cls === "door" ? asset("/devices/garage.webp") : asset("/devices/shutter.webp");
     case "climate":
     case "water_heater":
-      return "/devices/thermostat.webp";
+      return asset("/devices/thermostat.webp");
     case "sensor":
-      return "/devices/sensor.webp";
+      return asset("/devices/sensor.webp");
     default:
       return null;
   }

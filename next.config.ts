@@ -61,16 +61,26 @@ const devBridgeRewrite = process.env.SE7ENX_DEV_BRIDGE_REWRITE?.trim().replace(/
  *   Vercel-only /api/health route handler is excluded via pageExtensions.
  */
 const appliance = process.env.SE7ENX_BUILD_TARGET === "appliance";
+/**
+ * SE7ENX_BUILD_TARGET=demo: the public demo, a static export with an in-browser simulated hub
+ * (src/lib/demo). Set SE7ENX_BASE_PATH when it is served from a sub-path.
+ */
+const demo = process.env.SE7ENX_BUILD_TARGET === "demo";
+const staticExport = appliance || demo;
+const basePath = (demo && process.env.SE7ENX_BASE_PATH?.trim().replace(/\/+$/, "")) || "";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  ...(appliance ? { output: "export" as const, pageExtensions: ["tsx", "jsx"], images: { unoptimized: true } } : {}),
+  ...(staticExport ? { output: "export" as const, pageExtensions: ["tsx", "jsx"], images: { unoptimized: true } } : {}),
+  ...(basePath ? { basePath } : {}),
+  // The demo flags are derived from the build target so they cannot disagree with it.
+  env: demo ? { NEXT_PUBLIC_SE7ENX_DEMO: "true", NEXT_PUBLIC_SE7ENX_APPLIANCE: "true", NEXT_PUBLIC_SE7ENX_BASE_PATH: basePath } : {},
   allowedDevOrigins: process.env.SE7ENX_ALLOWED_DEV_ORIGINS
     ? process.env.SE7ENX_ALLOWED_DEV_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
     : undefined,
   // Server builds only: a static export cannot apply headers or rewrites (the hub sets the headers).
-  ...(appliance
+  ...(staticExport
     ? {}
     : {
         async rewrites() {

@@ -11,6 +11,7 @@ import { Dialog } from "radix-ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DeviceCard } from "@/components/hub/device-card";
 import { AddDeviceDialog } from "@/components/hub/add-device-dialog";
+import { BuildingTwin } from "@/components/twin/building-twin";
 import { Button } from "@/components/ui/button";
 import { CommitSlider } from "@/components/ui/commit-slider";
 import { Callout, Card } from "@/components/ui/primitives";
@@ -554,6 +555,8 @@ export function HomeDashboard() {
           <SummaryChip icon={<AlertTriangle className="h-4 w-4" />} label={t("home.summary.alerts")} value={summary.alerts} tone="warn" testId="summary-alerts" />
         </ul>
       </div>
+
+      <BuildingTwin onOpen={setOpenId} />
 
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("home.filter.label")}>
         <Segmented
