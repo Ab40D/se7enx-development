@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import logging
 from dataclasses import dataclass, field
+from typing import cast
 
 from xknx.cemi import CEMIFlags, CEMIFrame, CEMILData, CEMIMessageCode
 from xknx.dpt import DPTArray, DPTBinary
@@ -92,8 +93,9 @@ class FakeInterface(asyncio.DatagramProtocol):
     # -------------------------------------------------------------- plumbing
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        assert isinstance(transport, asyncio.DatagramTransport)
-        self.transport = transport
+        # Not an isinstance check: on some Python builds (e.g. 3.11.2 in Debian 12) the selector
+        # datagram transport does not subclass asyncio.DatagramTransport.
+        self.transport = cast(asyncio.DatagramTransport, transport)
 
     @property
     def address(self) -> tuple[str, int]:

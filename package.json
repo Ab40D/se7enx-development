@@ -2,7 +2,7 @@
   "name": "se7enx-smart-light",
   "version": "2.0.0",
   "private": true,
-  "description": "SE7ENX Smart Light Experience — gesture & voice controlled KNX lighting (web app). The KNX bridge lives in ./bridge.",
+  "description": "SE7ENX Smart Light Experience \u2014 gesture & voice controlled KNX lighting (web app). The KNX bridge lives in ./bridge.",
   "license": "MIT",
   "engines": {
     "node": ">=20.9.0"
@@ -20,7 +20,10 @@
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "build:demo": "SE7ENX_BUILD_TARGET=demo next build",
+    "preview:demo": "node scripts/serve-static.mjs out 3200",
+    "test:e2e:demo": "playwright test -c playwright.demo.config.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.1",
@@ -31,7 +34,7 @@
     "geist": "1.7.2",
     "home-assistant-js-websocket": "9.7.1",
     "lucide-react": "1.57.0",
-    "next": "16.4.1",
+    "next": "^16.5.3",
     "postprocessing": "6.39.5",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
@@ -51,10 +54,10 @@
     "@types/three": "0.186.0",
     "@types/ws": "^8",
     "eslint": "^9",
-    "eslint-config-next": "16.4.1",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "4.3.3",
     "typescript": "~5.9.3",
     "vitest": "4.1.12",
-    "ws": "8.22.0"
+    "ws": "^8.23.4"
   }
 }
