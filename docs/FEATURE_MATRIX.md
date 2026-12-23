@@ -29,7 +29,7 @@ physical equipment and has not been validated. **Absent** = not implemented.
 | Voice (Web Speech) | Verified with a mocked recogniser | accuracy and privacy depend on the browser |
 | Languages en / fr / ar / dz | Verified (keys type-checked) | translations of new strings need native review |
 | PWA install | Not tested on real phones | manifest and service worker added |
-| Android client | See CI "Packages" | not tested on a physical phone |
+| Android client | Builds in CI (debug-signed, lint passes) | never run on a phone or emulator; no release signing key yet |
 | iOS native app | Absent | use the PWA |
-| Windows Hub installer | See CI "Packages" | not tested on a user's PC |
-| Linux Docker Hub | Verified in CI | see CI "CI" and "Packages" |
+| Windows Hub installer | Verified on a CI runner (Windows Server 2022) | install, health, UI, restart, reinstall, uninstall; not Windows 10/11 desktop; unsigned |
+| Linux Docker Hub | Verified in CI | amd64 image started and health-checked; arm64 built, not run |
