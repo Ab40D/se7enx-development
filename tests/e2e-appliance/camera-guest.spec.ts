@@ -94,7 +94,9 @@ test("camera: no setup code — guest opens the Gesture tab and Enable camera st
   await page.getByRole("tab", { name: /Gesture/ }).click();
   const enable = page.getByTestId("enable-camera");
   await expect(enable).toBeEnabled();
-  await expect(page.getByTestId("diag-secure")).toHaveAttribute("data-state", "ok");
+  // The env report is collected asynchronously; on loaded CI runners it can take
+  // longer than Playwright's 5s default expectation window (flake seen 2026-12-23).
+  await expect(page.getByTestId("diag-secure")).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
   expect(await requests(), "the camera is not requested before the click").toBe(0);
   await expect(page.getByTestId("camera-dock")).toHaveCount(0);
 
@@ -102,8 +104,8 @@ test("camera: no setup code — guest opens the Gesture tab and Enable camera st
   await expect(page.getByTestId("camera-dock")).toBeVisible();
   await expect(page.getByText("Camera on", { exact: true })).toBeVisible({ timeout: 90_000 }); // stream + hand model running
   expect(await requests(), "exactly one camera request, from the click").toBe(1);
-  await expect(page.getByTestId("diag-permission")).toHaveAttribute("data-state", "ok");
-  await expect(page.getByTestId("diag-devices")).toHaveAttribute("data-state", "ok");
+  await expect(page.getByTestId("diag-permission")).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
+  await expect(page.getByTestId("diag-devices")).toHaveAttribute("data-state", "ok", { timeout: 30_000 });
   await expect(page.getByTestId("camera-diagnostics")).toContainText(/\d+×\d+/); // live stream resolution
 
   if (haveVideo) {
