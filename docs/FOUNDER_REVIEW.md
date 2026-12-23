@@ -127,8 +127,8 @@ run `sha256sum -c SHA256SUMS.txt --ignore-missing` on a downloaded set.
 
 | # | Blocker | Evidence / needed action |
 | --- | --- | --- |
-| G1 | **`LICENSE` awaits explicit founder approval** | Added in `e62b6ca` (MIT, identical to the licence already declared in `package.json` / `pyproject.toml`). It lives only on this unmerged branch. Approve, amend, or remove before any publication. |
-| G2 | Canonical public repository undecided | `Ab40D/se7enx` (public), `Ab40D/NEXORA` (public, overlapping MIT code), `Ab40D/se7enx-development` (private). Founder decision per `docs/LICENSING_ANALYSIS.md`; no history rewrite, no extra copies. |
+| G1 | ~~`LICENSE` approval~~ **RESOLVED 2026-12-23** | The founder explicitly approved MIT. `LICENSE` (MIT, Copyright (c) 2026 Abdelkhalek Mammeri) matches `package.json` / `pyproject.toml`; third-party notices preserved; contributor copyright is not transferred by MIT (see `GOVERNANCE.md`). |
+| G2 | Canonical public repository undecided | Inspected 2026-12-23 (read-only): `Ab40D/se7enx` (public) is the founder's **personal portfolio website**, not product source — never overwrite it. `Ab40D/NEXORA` (public) holds overlapping earlier MIT code. The only product source is private `Ab40D/se7enx-development`. **Recommendation:** make `se7enx-development` public at launch (history preserved) or publish the approved source from it; keep portfolio and NEXORA untouched. Founder confirms. |
 | G3 | Downloads repository does not exist | Verified via `gh` 2026-12-23: `Ab40D/se7enx-downloads` resolves to nothing, so the Download Center button and `release.yml` would 404/fail. Create it (Step 1.2) or set `DOWNLOADS_REPO`. |
 | G4 | Android release signing secrets absent | `release.yml` runs with `require_signing: true` and fails by design without `ANDROID_KEYSTORE_*`. Generate the keystore, store it offline, add the four secrets. Debug APKs are CI-only and named `-TEST-debug-signed`; they must never be published as releases. |
 | G5 | Tool-grade secret scan not yet run | This session's pattern scan of all commits was clean, but the gating standard before exposing history is `gitleaks detect --log-opts=--all` plus an Actions-log/artifact review (Step 2.1). |
@@ -150,8 +150,7 @@ run `sha256sum -c SHA256SUMS.txt --ignore-missing` on a downloaded set.
 
 ## 4. Decisions awaiting the founder (explicit)
 
-1. **Approve the MIT `LICENSE` added in `e62b6ca`, replace it, or remove it** (G1). Kept
-   pending your explicit approval; this branch will not be published before you decide.
+1. ~~Approve the MIT `LICENSE`~~ — **done**: MIT approved by the founder 2026-12-23 (G1).
 2. Which repository becomes the canonical public home (G2).
 3. Create `Ab40D/se7enx-downloads` (or choose `DOWNLOADS_REPO`) + the `DOWNLOADS_TOKEN`
    secret (G3).

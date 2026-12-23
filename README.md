@@ -1,6 +1,6 @@
-# SE7ENX — Intelligent Buildings. Human Interaction.
+# SE7ENX — Give Your Building a Digital Life.
 
-**Founded and Created by Abdelkhalek Mammeri** · Founder & Project Lead: [@Ab40D](https://github.com/Ab40D)
+**Intelligent Buildings. Human Interaction.** · **Founded and Created by Abdelkhalek Mammeri** · Founder & Project Lead: [@Ab40D](https://github.com/Ab40D)
 
 A local-first smart-building platform: dashboard and building twin, lighting, shutters, climate and security
 devices, voice and hand-gesture interaction, KNX, MQTT, Home Assistant and Shelly, in English, French,

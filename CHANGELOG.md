@@ -2,6 +2,20 @@
 
 ## Community Preview RC — 2026-12-23
 
+_Launch preparation (same day):_ **MIT licence approved by the founder** (blocker G1
+closed). Website: cinematic hero with an original architectural visual and the slogan
+"Give Your Building a Digital Life.", founder section with the verified GitHub/LinkedIn/
+portfolio links, an honest per-platform Download Center (no fake buttons — unpublished
+artifacts say so), research-collaboration and contribution sections; the health centre is
+now branded **SE7ENX Pulse**; Open Graph/Twitter metadata added. Launch material:
+`docs/PRESS_KIT.md`, `docs/GOOD_FIRST_ISSUES.md`, `docs/WEBSITE_DEPLOYMENT.md` (Vercel:
+preview → verify → production), `docs/launch/ANNOUNCEMENT.md` (drafts incl. the
+"THE BUILDING IS ALIVE" storyboard). Repository inspection (read-only): public
+`Ab40D/se7enx` is the founder's portfolio site, not product source — recommendation
+recorded in `docs/FOUNDER_REVIEW.md` G2. Still nothing merged, tagged, published or
+deployed; Vercel connection, downloads-repo creation, signing secrets, Discord server and
+the release tag remain founder actions listed in the review package.
+
 _Final review package (same day):_ `docs/FOUNDER_REVIEW.md` — re-verified the final tree
 (frontend 346, hub 267 passed/5 skipped, browser E2E 16/16 desktop+mobile, both builds
 green), documented the exact public deployment/distribution steps and every remaining

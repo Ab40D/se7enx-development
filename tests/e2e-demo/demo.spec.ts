@@ -89,7 +89,10 @@ test("Engineering Studio validates the KNX project and simulates pairing", async
 
 test("website sections present the product, downloads and founder honestly", async ({ page }) => {
   await expect(page.getByTestId("site-hub")).toBeVisible();
+  await expect(page.getByTestId("site-hero")).toBeVisible();
+  await expect(page.getByTestId("site-founder")).toContainText("Abdelkhalek Mammeri");
   await expect(page.getByTestId("site-downloads")).toContainText("checksums");
+  await expect(page.getByTestId("dl-android")).toContainText("keystore");
   await expect(page.getByTestId("product-sections")).toContainText("Abdelkhalek Mammeri");
 });
 
