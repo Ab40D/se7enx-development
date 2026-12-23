@@ -170,3 +170,23 @@ visibility change, no license change beyond recording G1 as pending, no spend, n
 with real hardware or the founder's LAN. The private development repository and the founder
 attribution — **SE7ENX, Founded and Created by Abdelkhalek Mammeri** — are preserved
 throughout the product, docs and download material.
+
+---
+
+## Launch execution record — 2026-12-23 (SE7ENX v0.1.0 Community Preview)
+
+Executed under the founder's final launch authorization.
+
+**Published / live:**
+- Website (public, verified anonymously): https://se7enx-community-preview.vercel.app/ — project `se7enx-community-preview` (Vercel, founder account), static demo build of the reviewed RC; homepage, Digital Twin (Demo Villa + Demo Office), Pulse, Download Center, Founder and Community sections all rendered in verification.
+- GitHub Release **SE7ENX 0.1.0**: https://github.com/Ab40D/se7enx-development/releases/tag/v0.1.0 — tag `v0.1.0` on `main` commit `5a5353d599c111e10410d94fd0c4fdf66ea15443`. Artifacts: `SE7ENX-Windows-Hub-x64-Setup-0.1.0.exe` (CI install-tested, unsigned — SmartScreen warning disclosed), `se7enx-hub-0.1.0-linux-amd64.tar.gz`, `se7enx-hub-0.1.0-linux-arm64.tar.gz`, `se7enx-hub-0.1.0-compose.yaml`, `SE7ENX-demo-site-0.1.0.tar.gz`, `SHA256SUMS.txt`, plus `ANDROID-UNAVAILABLE.txt` (honest: no founder keystore configured; debug builds are never releases). iOS: PWA only. Windows Desktop App: not published (web/PWA is the Windows experience).
+- Community labels created (good first issue, help wanted, documentation, translations, testing, hardware integration, frontend, backend, accessibility, digital twin, knx, mqtt, installation). CodeQL workflow activates automatically once the repo is public.
+
+**Verification:** full-history secret scan clean; vitest 346/346; pytest 267 passed / 5 skipped; tsc, ESLint, Ruff clean; production + demo builds green; demo E2E 16/16; release pipeline (Hub, Web, fake-KNX E2E, Docker appliance browser tests) all passed on the final run. Three CI flakes diagnosed to root cause via check-run annotations and fixed with test-only timing hardening (PRs #21–#23); no product code changed after the RC.
+
+**Still blocked on founder/account actions (exact remaining steps):**
+1. Flip `Ab40D/se7enx-development` to Public (Settings → General → Danger Zone → Change visibility). The agent token lacks Administration permission (`403`). The moment it flips: the release above becomes public, CodeQL starts running, and the public repo is live. Then optionally: Settings → Code security → enable Dependabot alerts/updates, secret scanning + push protection; Settings → Branches → protect `main`.
+2. Enable Discussions (Settings → Features → Discussions) — token cannot; issue templates are already in the repo and activate with it.
+3. Android `ANDROID_*` signing secrets (founder keystore, kept offline) — until then the release honestly ships without an APK.
+4. Discord `SE7ENX Community` server — no authenticated creation capability exists here; full setup pack is in `docs/launch/ANNOUNCEMENT.md`; founder pastes the real invite link into `src/lib/project.ts` (one-line change) and the website picks it up.
+5. Physical hardware validation (KNX/Shelly/MQTT/HA on real equipment) — deliberately not claimed anywhere; integrations are verified against fake transports and clearly labelled.
