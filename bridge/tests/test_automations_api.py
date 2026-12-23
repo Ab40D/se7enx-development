@@ -32,7 +32,9 @@ def morning(api: Any, lamp: str = "lamp") -> dict[str, Any]:
         "definition": {
             "triggers": [{"type": "time", "at": "07:00"}],
             "conditions": [],
-            "actions": [{"type": "command", "deviceId": lamp, "command": "set_brightness", "params": {"brightness": 70}}],
+            "actions": [
+                {"type": "command", "deviceId": lamp, "command": "set_brightness", "params": {"brightness": 70}}
+            ],
             "cooldownS": 0,
         },
     }
@@ -116,7 +118,10 @@ def test_scenes_and_notifications(client: TestClient) -> None:
     owner = owner_api(client)
     add_sim_light(owner)
 
-    scene = owner.post("/scenes", {"name": "Welcome", "actions": [{"type": "command", "deviceId": "lamp", "command": "turn_on", "params": {}}]})
+    scene = owner.post(
+        "/scenes",
+        {"name": "Welcome", "actions": [{"type": "command", "deviceId": "lamp", "command": "turn_on", "params": {}}]},
+    )
     assert scene.status_code == 201, scene.text
     ran = owner.post(f"/scenes/{scene.json()['id']}/run", {"dryRun": False})
     assert ran.status_code == 200 and ran.json()["status"] == "succeeded"
@@ -167,7 +172,12 @@ def test_pairing_session_can_use_automations() -> None:
 def test_device_timeline_records_commands_with_outcomes(client: TestClient) -> None:
     owner = owner_api(client)
     add_sim_light(owner)
-    assert owner.post("/devices/lamp/commands", {"command": "turn_on", "params": {}, "requestId": "tl-1", "source": "manual"}).status_code == 200
+    assert (
+        owner.post(
+            "/devices/lamp/commands", {"command": "turn_on", "params": {}, "requestId": "tl-1", "source": "manual"}
+        ).status_code
+        == 200
+    )
 
     timeline = owner.get("/devices/lamp/timeline")
     assert timeline.status_code == 200, timeline.text

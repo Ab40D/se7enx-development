@@ -373,7 +373,8 @@ class AutomationEngine:
     def set_enabled(self, automation_id: str, enabled: bool) -> dict[str, Any]:
         self.get(automation_id)
         self.db.execute(
-            "UPDATE automations SET enabled = ?, updated_at = ? WHERE id = ?", (int(enabled), self.clock(), automation_id)
+            "UPDATE automations SET enabled = ?, updated_at = ? WHERE id = ?",
+            (int(enabled), self.clock(), automation_id),
         )
         return self.get(automation_id)
 

@@ -145,7 +145,10 @@ def build_automation_router(
     ) -> dict[str, Any]:
         result = await engine.run(automation_id, trigger="manual", actor=auth.actor(session).name, dry=body.dry_run)
         record(
-            session, request, "automation.dry_run" if body.dry_run else "automation.run", automation_id,
+            session,
+            request,
+            "automation.dry_run" if body.dry_run else "automation.run",
+            automation_id,
             status=result["status"],
         )
         return result

@@ -935,9 +935,7 @@ def create_app(
             auth=auth, registry=state.registry, commissioning=state.commissioning, ledger=state.audit, limit=limit
         )
     )
-    app.include_router(
-        build_automation_router(state.auth, state.automations, state.notifications, state.audit)
-    )
+    app.include_router(build_automation_router(state.auth, state.automations, state.notifications, state.audit))
     app.include_router(build_knx_interface_router(settings, knx_service, state.registry, require, limit))
     app.include_router(build_assistant_router(interpreter, require, limit, stt))
     app.include_router(build_tls_router(settings))
