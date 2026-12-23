@@ -89,3 +89,15 @@ test("website sections present the product, downloads and founder honestly", asy
   await expect(page.getByTestId("site-downloads")).toContainText("checksums");
   await expect(page.getByTestId("product-sections")).toContainText("Abdelkhalek Mammeri");
 });
+
+test("health centre, twin floor focus and getting-started checklist", async ({ page }) => {
+  await expect(page.getByTestId("health-center")).toBeVisible();
+  await expect(page.getByTestId("health-power")).toContainText("W");
+  await page.getByTestId("timeline-device").selectOption("demo-living-light");
+  await expect(page.getByTestId("device-timeline")).toBeVisible();
+  await expect(page.getByTestId("getting-started")).toContainText("5");
+  // The office building's floor can be focused in the twin.
+  await page.getByRole("button", { name: "Office — Ground floor" }).click();
+  await expect(page.getByTestId("room-meeting")).toBeVisible();
+  await expect(page.getByTestId("room-living")).toHaveCount(0);
+});

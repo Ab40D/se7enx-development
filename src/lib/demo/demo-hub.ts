@@ -57,6 +57,7 @@ const error = (status: number, code: string, message: string): DemoResponse => (
 const ok = (body: unknown): DemoResponse => ({ status: 200, body });
 
 export interface DemoTraceStep { step: string; ok: boolean; detail: string }
+export interface DemoTimelineEntry { id: number; at: number; action: string; outcome: string; source: string; actor: string; details: Record<string, unknown> }
 export interface DemoCommandAction { type: "command"; deviceId: string; command: HubCommand; params?: Record<string, unknown> }
 export type DemoAction = DemoCommandAction | { type: "scene"; sceneId: string } | { type: "notify"; level: "info" | "warning" | "critical"; title: string; body?: string } | { type: "delay"; seconds: number };
 export interface DemoAutomation {
@@ -129,6 +130,7 @@ export class DemoHub {
   private hubScenes: DemoHubScene[] = [];
   private runningAutomations = new Set<string>();
   private evaluatingTriggers = false;
+  private timelines = new Map<string, DemoTimelineEntry[]>();
   private safety: { active: boolean; since?: string; by?: string } = { active: false };
   private nextNotice = 1;
   notices: DemoNotice[] = [];
@@ -141,6 +143,7 @@ export class DemoHub {
     this.devices = new Map(demoDevices().map((spec) => [spec.id, { spec, state: structuredClone(spec.state), requestedAt: null, reportedAt: iso() }]));
     this.safety = { active: false };
     this.notices = [];
+    this.timelines = new Map();
     this.automations = structuredClone(DEMO_AUTOMATIONS);
     this.automationRuns = new Map();
     this.hubScenes = structuredClone(DEMO_HUB_SCENES);
@@ -292,6 +295,12 @@ export class DemoHub {
     const automationResponse = this.automationRoutes(method, path, body);
     if (automationResponse) return automationResponse;
 
+    const timelineMatch = /^\/devices\/([\w-]+)\/timeline$/.exec(path);
+    if (timelineMatch && method === "GET") {
+      if (!this.devices.has(timelineMatch[1]!)) return error(404, "DEVICE_NOT_FOUND", "No such demo device.");
+      return ok({ deviceId: timelineMatch[1], entries: this.timelines.get(timelineMatch[1]!) ?? [] });
+    }
+
     const match = /^\/devices\/([\w-]+)(\/commands|\/refresh)?$/.exec(path);
     if (match) {
       const d = this.devices.get(match[1]!);
@@ -312,6 +321,7 @@ export class DemoHub {
     }
     const problem = this.apply(d, command, params);
     if (problem) return problem;
+    this.recordTimeline(d.spec.id, "device.command", "simulated", { command, params });
     d.requestedAt = iso();
     this.touch(d);
     return ok({ outcome: "simulated", delivery: "simulated", detail: "Simulated device updated. No hardware was involved.", device: this.json(d) });
@@ -734,6 +744,7 @@ export class DemoHub {
     const smoke = this.devices.get("demo-smoke");
     if (!smoke || smoke.state.on === active) return;
     smoke.state.on = active;
+    this.recordTimeline(smoke.spec.id, "device.state", active ? "alarm" : "cleared", { on: active });
     this.touch(smoke);
     if (!active) {
       this.notify("smokeCleared", "info", smoke.spec.name);
@@ -752,6 +763,7 @@ export class DemoHub {
     const motion = this.devices.get("demo-motion");
     if (!motion) return;
     motion.state.on = true;
+    this.recordTimeline(motion.spec.id, "device.state", "detected", { on: true });
     this.touch(motion);
     this.notify("motion", "info", motion.spec.name);
     this.set("demo-entrance-light", "set_brightness", { brightness: 80 });
@@ -760,6 +772,12 @@ export class DemoHub {
       this.touch(motion);
       this.set("demo-entrance-light", "turn_off");
     });
+  }
+
+  private recordTimeline(deviceId: string, action: string, outcome: string, details: Record<string, unknown>): void {
+    const entries = this.timelines.get(deviceId) ?? [];
+    entries.unshift({ id: entries.length + 1, at: Date.now() / 1000, action, outcome, source: "demo", actor: "Demo visitor", details });
+    this.timelines.set(deviceId, entries.slice(0, 50));
   }
 
   smokeActive(): boolean {

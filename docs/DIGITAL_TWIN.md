@@ -2,7 +2,7 @@
 
 ## Implemented
 
-- **2D building twin** (Home tab): every floor and room of the building model with the
+- **2D building twin** (Home tab): floor filter and room focus, cover position bars, and every floor and room of the building model with the
   *reported* state of its devices. Lit rooms glow with the reported light colour/brightness;
   lights, plugs and fans switch in place; other devices open their card. Unknown/offline state
   is never drawn as "on".

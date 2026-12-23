@@ -16,6 +16,15 @@ not call anything production-ready beyond this evidence.
 | Demo build | `npm run build:demo` succeeds; static site serves (HTTP 200, correct title) |
 | Proxmox installer script | `bash -n` syntax check; refuses to run on a Proxmox hypervisor by design |
 
+## Added in the second RC session (same day)
+
+Building Health & Energy centre (unit-tested pure model over reported data), Device Timeline
+(`GET /api/v1/devices/{id}/timeline`, pytest-covered; demo records simulated events), twin floor
+filter/room focus/cover bars, a second sample building (Demo Office), guided getting-started
+checklist, automation JSON import/export, and the KNX area/line topology + device/room/automation
+mapping panel. Frontend suite: 345 tests green; bridge suite green; lint, typecheck and both
+builds green. Browser E2E remains unrun in this sandbox for the reason below.
+
 ## Not verified here (and why)
 
 | Item | Blocker |

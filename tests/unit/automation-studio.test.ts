@@ -103,3 +103,19 @@ describe("KNX studio project", () => {
     );
   });
 });
+
+describe("demo buildings and device timeline", () => {
+  it("ships two sample buildings and records a per-device timeline", () => {
+    const hub = new DemoHub();
+    const building = hub.handle("GET", "/building").body as { buildings: unknown[]; rooms: { id: string }[] };
+    expect(building.buildings.length).toBe(2);
+    expect(building.rooms.map((r) => r.id)).toContain("meeting");
+
+    hub.handle("POST", "/devices/demo-meeting-light/commands", { command: "turn_on", params: {} });
+    const timeline = hub.handle("GET", "/devices/demo-meeting-light/timeline");
+    expect(timeline.status).toBe(200);
+    const entries = (timeline.body as { entries: { action: string; details: { command?: string } }[] }).entries;
+    expect(entries[0]).toMatchObject({ action: "device.command", details: { command: "turn_on" } });
+    expect(hub.handle("GET", "/devices/nope/timeline").status).toBe(404);
+  });
+});

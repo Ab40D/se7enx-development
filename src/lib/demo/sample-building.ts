@@ -23,10 +23,14 @@ const room = (id: string, floorId: string, name: string, kind: RoomKind) => ({ i
 export function demoBuilding(): BuildingSnapshot {
   return {
     sites: [{ id: "demo-site", name: "SE7ENX Demo Site" }],
-    buildings: [{ id: "demo-house", siteId: "demo-site", name: "Demo Villa (simulated)", kind: "residential" }],
+    buildings: [
+      { id: "demo-house", siteId: "demo-site", name: "Demo Villa (simulated)", kind: "residential" },
+      { id: "demo-office-b", siteId: "demo-site", name: "Demo Office (simulated)", kind: "commercial" },
+    ],
     floors: [
       { id: "ground", buildingId: "demo-house", name: "Ground floor", level: 0 },
       { id: "upper", buildingId: "demo-house", name: "Upper floor", level: 1 },
+      { id: "office-ground", buildingId: "demo-office-b", name: "Office — Ground floor", level: 0 },
     ],
     rooms: [
       room("living", "ground", "Living room", "living"),
@@ -35,6 +39,8 @@ export function demoBuilding(): BuildingSnapshot {
       room("garage", "ground", "Garage", "garage"),
       room("bedroom", "upper", "Bedroom", "bedroom"),
       room("office", "upper", "Office", "office"),
+      room("reception", "office-ground", "Reception", "entrance"),
+      room("meeting", "office-ground", "Meeting room", "office"),
     ],
     zones: [],
     placement: {},
@@ -146,6 +152,10 @@ export function demoDevices(): DemoDeviceSpec[] {
       constraints: { armModes: ["home", "away"] },
       state: { alarmState: "disarmed" },
     },
+    light("demo-reception-light", "Reception light", "reception", "ct", { on: true, brightness: 60, colorMode: "color_temp", colorTempK: 4000 }),
+    light("demo-meeting-light", "Meeting room light", "meeting", "dimmable", { on: false, brightness: 0 }),
+    { id: "demo-meeting-blind", name: "Meeting room blind", type: "cover", room: "meeting", capabilities: ["open_close", "position", "stop"], commands: COVER, state: { position: 50, moving: "stopped" }, meta: { deviceClass: "blind" } },
+    sensor("demo-office-temperature", "Office temperature", "reception", { value: 21.5, unit: "°C" }, "temperature", "temperature"),
     sensor("demo-temperature", "Outdoor temperature", "entrance", { value: 8.5, unit: "°C" }, "temperature", "temperature"),
     sensor("demo-humidity", "Bedroom humidity", "bedroom", { value: 46, unit: "%" }, "humidity", "humidity"),
     sensor("demo-power", "Home power meter", "garage", { value: 180, unit: "W" }, "power", "power"),

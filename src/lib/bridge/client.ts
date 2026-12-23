@@ -54,6 +54,16 @@ import {
   type MqttMessage,
   type MqttProposal,
 } from "@/lib/hub/contract";
+export interface TimelineEntry {
+  id: number | string;
+  at: number | string;
+  action: string;
+  outcome: string;
+  source: string;
+  actor?: string | null;
+  details: Record<string, unknown>;
+}
+
 import {
   AutomationRunSchema,
   AutomationsResponseSchema,
@@ -556,6 +566,27 @@ export class BridgeClient {
       z.object({ scene: z.string(), status: z.string(), trace: z.array(z.object({ step: z.string(), ok: z.boolean(), detail: z.string() })) }),
       { dryRun },
       { timeoutMs: 30000 },
+    );
+  }
+
+  deviceTimeline(id: string): Promise<{ deviceId: string; entries: TimelineEntry[] }> {
+    return this.request(
+      "GET",
+      `/devices/${encodeURIComponent(id)}/timeline`,
+      z.object({
+        deviceId: z.string(),
+        entries: z.array(
+          z.object({
+            id: z.union([z.number(), z.string()]),
+            at: z.union([z.number(), z.string()]),
+            action: z.string(),
+            outcome: z.string(),
+            source: z.string(),
+            actor: z.string().nullable().optional(),
+            details: z.record(z.string(), z.unknown()).default({}),
+          }),
+        ),
+      }),
     );
   }
 

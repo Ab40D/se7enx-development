@@ -17,6 +17,7 @@ Visual automations — **TRIGGERS → CONDITIONS → ACTIONS** — with no code.
   server-side by audience, with per-user read state.
 - Actions: device commands, scenes, notifications, delays (bounded). No arbitrary command
   execution exists in the visual editor.
+- Import/export: each automation exports to JSON; importing re-compiles it against the live registry, so a bad import is refused with the exact problem.
 - The editor: trigger picker (manual / time / device-state), optional time-window condition,
   action rows with capability-filtered device commands. Example library ships in the demo:
   Morning routine, Entrance motion lighting, Leaving home.

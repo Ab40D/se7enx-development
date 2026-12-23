@@ -162,3 +162,20 @@ def test_pairing_session_can_use_automations() -> None:
         assert r.status_code == 201, r.text
         r = bc.post(f"/automations/{r.json()['id']}/run", {"dryRun": True})
         assert r.status_code == 200 and r.json()["status"] == "dry_run"
+
+
+def test_device_timeline_records_commands_with_outcomes(client: TestClient) -> None:
+    owner = owner_api(client)
+    add_sim_light(owner)
+    assert owner.post("/devices/lamp/commands", {"command": "turn_on", "params": {}, "requestId": "tl-1", "source": "manual"}).status_code == 200
+
+    timeline = owner.get("/devices/lamp/timeline")
+    assert timeline.status_code == 200, timeline.text
+    entries = timeline.json()["entries"]
+    assert entries and entries[0]["action"] == "device.command"
+    assert entries[0]["details"]["command"] == "turn_on"
+
+    assert owner.get("/devices/nope/timeline").status_code == 404
+    user = user_api(client, owner, "user")
+    assert user.get("/devices/lamp/timeline").status_code == 200  # device.view is enough
+    assert client.get("/api/v1/devices/lamp/timeline").status_code == 401

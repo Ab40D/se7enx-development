@@ -1874,6 +1874,7 @@ export const en = {
     },
   },
   twin: {
+    allFloors: "All floors",
     title: "Building twin",
     hint: "Reported state, room by room. Tap a light, plug or fan to switch it; tap anything else for details.",
   },
@@ -1885,6 +1886,9 @@ export const en = {
   },
 
   auto: {
+    export: "Export",
+    import: "Import",
+    importInvalid: "That file is not a SE7ENX automation export.",
     title: "Automation Studio",
     subtitle: "Visual automations: triggers, conditions and actions — validated against your real devices before they are saved.",
     needHub: "Connect a SE7ENX Hub (or open the public demo) to create and run automations.",
@@ -1935,6 +1939,11 @@ export const en = {
     markRead: "Mark all read",
   },
   studio: {
+    topology: "Area / line topology",
+    topologyHint: "Derived from the project addresses (main/middle groups). Counts are addresses per area/line.",
+    mapping: "Device & room mapping",
+    mappingEmpty: "No device is mapped to a group address yet.",
+    automationsFor: "Automations",
     title: "Engineering Studio",
     subtitle: "Professional workspace for integrations, group addresses, datapoints and commissioning assistance.",
     demoNote: "Demo: the KNX project, group monitor, Zigbee pairing and Matter commissioning below are simulations. They never touch a real bus or network.",
@@ -2038,5 +2047,30 @@ export const en = {
     communityTitle: "SE7ENX Community",
     communityBody: "Founded and led by Abdelkhalek Mammeri. Help with integrations, device compatibility, translations, accessibility, testing and the Digital Twin — contributors are credited fairly and clearly.",
     communityNote: "Community channels are being prepared. Until official links are published here, use GitHub Discussions and Issues on the project repository — no unofficial Discord or group is endorsed.",
+  },
+
+  health: {
+    title: "Building health & energy",
+    subtitle: "Only what your devices report: availability, alarms, stale sensors and measured power.",
+    online: "Online",
+    offline: "Offline",
+    powerNow: "Power now",
+    noPower: "No device is reporting power right now.",
+    temperatures: "Temperatures",
+    issues: "Needs attention",
+    noIssues: "Everything reporting normally.",
+    timeline: "Device timeline",
+    timelineEmpty: "No recorded events for this device yet.",
+  },
+  start: {
+    title: "Getting started",
+    subtitle: "Five things to try in the demo. Tick them off as you go — progress stays in this browser.",
+    step1: "Open the demo building and look at the Digital Twin",
+    step2: "Tap a light, shutter or plug in the twin to control it",
+    step3: "Dry-run the Morning routine in Automation Studio",
+    step4: "Validate the KNX group-address project in Engineering Studio",
+    step5: "Check Zigbee pairing, Matter commissioning and the compatibility centre",
+    open: "Open",
+    done: "Done",
   },
 } as const;

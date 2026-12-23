@@ -9,7 +9,7 @@ physical equipment and has not been validated. **Absent** = not implemented.
 | Web dashboard, devices, rooms | Verified | unit + Playwright |
 | Accounts, roles, sessions, audit ledger | Verified | pytest, appliance E2E |
 | Public demo (browser-only hub) | Simulated | `tests/unit/demo-hub.test.ts`, `tests/e2e-demo` |
-| 2D building twin | Verified (new) | shows hub-reported state; demo E2E |
+| 2D building twin | Verified (new) | shows hub-reported state, floor filter, room focus, cover position bars; two sample buildings in the demo; demo E2E |
 | 3D lamp twin | Verified | Playwright (software WebGL) |
 | 3D whole-building twin | Absent | only the single-lamp 3D view exists |
 | Engineering Studio (KNX project, DPT console, Zigbee/Matter workspaces) | Verified (UI) + Simulated (demo pairing/commissioning) | unit tests for project validation/CSV; real Zigbee/Matter stacks absent — see ZIGBEE/MATTER docs |
@@ -17,8 +17,10 @@ physical equipment and has not been validated. **Absent** = not implemented.
 | Shutters / blinds | Fake / Hardware | |
 | HVAC / climate, fans | Fake / Hardware | per integration support |
 | Locks, security alarm | Simulated / Hardware | confirmation required for sensitive commands |
-| Energy | Simulated / Hardware | power sensor values only; no energy history or analytics |
+| Energy | Verified (current values) / Hardware | Building Health & Energy centre sums *reported* power per device; no energy history or analytics yet |
 | Smoke / motion alarm reactions | Simulated | demo only |
+| Building health & energy centre | Verified | pure model unit-tested (`health-model.test.ts`); offline/alarm/stale/integration issues from reported data only |
+| Device timeline | Verified | `GET /devices/{id}/timeline` from the audit ledger (device.view enough); demo hub records simulated command/sensor events |
 | Notifications | Verified | hub API wired (`/api/v1/notifications`, audience-filtered, per-user read state); pytest `test_automations_api.py`; demo alerts are simulated |
 | Automations / scheduling | Verified | hub API wired (`/api/v1/automations|scenes`): compile-on-save, dry-run, traces, scheduler; Automation Studio UI; demo hub implements the same API against simulated devices (unit-tested, E2E spec committed but not run in this sandbox) |
 | KNX (xknx) | Fake / Hardware | switching, brightness, relative dimming; no KNX colour |

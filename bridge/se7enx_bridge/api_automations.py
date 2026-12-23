@@ -194,6 +194,35 @@ def build_automation_router(
         record(session, request, "scene.run", scene_id, status=result["status"], dryRun=body.dry_run)
         return result
 
+    # ---------------------------------------------------------------- device timeline
+    @r.get("/devices/{device_id}/timeline")
+    async def device_timeline(
+        device_id: str = Path(max_length=48), _s: Session = Depends(need["device.view"])
+    ) -> dict[str, Any]:
+        """Chronological history for one device: commands and their real outcomes.
+
+        Built from the audit ledger (which never stores secrets), so a plain device.view
+        session can see the history of a device it may view without audit.view rights.
+        """
+        if device_id not in engine.devices():
+            raise ApiError(404, "DEVICE_NOT_FOUND", "No such device.")
+        entries = ledger.query(limit=50, target_type="device", target_id=device_id)
+        return {
+            "deviceId": device_id,
+            "entries": [
+                {
+                    "id": e["id"],
+                    "at": e["at"],
+                    "action": e["action"],
+                    "outcome": e["outcome"],
+                    "source": e["source"],
+                    "actor": e["actor"]["name"] if e.get("actor") else None,
+                    "details": e.get("details") or {},
+                }
+                for e in entries
+            ],
+        }
+
     # ---------------------------------------------------------------- notifications
     @r.get("/notifications")
     async def list_notifications(

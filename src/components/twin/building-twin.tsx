@@ -6,7 +6,7 @@
  * Lights, plugs and fans can be switched from the plan; everything else opens its device card.
  */
 import { Activity, Blinds, Boxes, Fan, Flame, Lightbulb, Lock, LockOpen, Plug, Shield, ShieldAlert, Thermometer } from "lucide-react";
-import { createElement, useEffect } from "react";
+import { createElement, useEffect, useState } from "react";
 import { useBuilding } from "@/lib/core/building-store";
 import { useAuth, useCan } from "@/lib/core/auth-store";
 import { cardStatus, glowOf, hasAlert, keyMetric } from "@/lib/home/dashboard-model";
@@ -76,12 +76,19 @@ function Marker({ d, onOpen, canControl }: { d: HubDevice; onOpen: (id: string) 
           {value}
         </span>
       ) : null}
+      {d.type === "cover" && typeof d.state.reported.position === "number" ? (
+        <span aria-hidden className="h-1 w-8 overflow-hidden rounded bg-ink-700">
+          <span className="block h-full bg-[#f5b84b] transition-[width] duration-500" style={{ width: `${d.state.reported.position}%` }} />
+        </span>
+      ) : null}
     </button>
   );
 }
 
 export function BuildingTwin({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useT();
+  const [floorFilter, setFloorFilter] = useState<string>("all");
+  const [focusedRoom, setFocusedRoom] = useState<string | null>(null);
   const snapshot = useBuilding((s) => s.snapshot);
   const signedIn = useAuth((s) => s.status === "signed_in");
   const canView = useCan("building.view");
@@ -101,8 +108,20 @@ export function BuildingTwin({ onOpen }: { onOpen: (id: string) => void }) {
     <section aria-label={t("twin.title")} className="rounded-3xl border border-ink-700/80 bg-ink-950/60 p-3 sm:p-4" data-testid="building-twin">
       <h3 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-ink-100">{t("twin.title")}</h3>
       <p className="mt-1 text-[11px] text-ink-400">{t("twin.hint")}</p>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("twin.title")}>
+        <button type="button" aria-pressed={floorFilter === "all"} onClick={() => setFloorFilter("all")}
+          className={cn("rounded-lg border px-2.5 py-1 text-[11px] font-semibold", floorFilter === "all" ? "border-accent bg-accent/10 text-accent" : "border-ink-600 text-ink-200")}>
+          {t("twin.allFloors")}
+        </button>
+        {floors.map((f) => (
+          <button key={f.id} type="button" aria-pressed={floorFilter === f.id} onClick={() => setFloorFilter(f.id)} dir="auto"
+            className={cn("rounded-lg border px-2.5 py-1 text-[11px] font-semibold", floorFilter === f.id ? "border-accent bg-accent/10 text-accent" : "border-ink-600 text-ink-200")}>
+            {f.name}
+          </button>
+        ))}
+      </div>
       <div className="mt-3 space-y-3">
-        {floors.map((floor) => {
+        {floors.filter((f) => floorFilter === "all" || f.id === floorFilter).map((floor) => {
           const rooms = snapshot.rooms.filter((r) => r.floorId === floor.id);
           if (!rooms.length) return null;
           return (
@@ -121,16 +140,19 @@ export function BuildingTwin({ onOpen }: { onOpen: (id: string) => void }) {
                       key={room.id}
                       data-testid={`room-${room.id}`}
                       data-lit={lit.length > 0}
-                      className="relative min-h-28 overflow-hidden rounded-lg bg-ink-900 p-2 lg:last:odd:col-span-2"
+                      data-focused={focusedRoom === room.id}
+                      className={cn("relative min-h-28 overflow-hidden rounded-lg bg-ink-900 p-2 transition-shadow lg:last:odd:col-span-2", focusedRoom === room.id && "shadow-[0_0_0_2px_var(--color-accent)]")}
                     >
                       <span
                         aria-hidden
                         className="pointer-events-none absolute inset-0 transition-opacity duration-700"
                         style={{ opacity: glow ? 0.12 + level * 0.3 : 0, background: glow ? `radial-gradient(circle at 50% 30%, ${glow}, transparent 75%)` : undefined }}
                       />
-                      <p className="relative text-xs font-semibold text-ink-50" dir="auto">
+                      <button type="button" onClick={() => setFocusedRoom(focusedRoom === room.id ? null : room.id)}
+                        aria-pressed={focusedRoom === room.id}
+                        className="relative rounded text-start text-xs font-semibold text-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60" dir="auto">
                         {room.name}
-                      </p>
+                      </button>
                       <div className="relative mt-2 flex flex-wrap gap-1.5">
                         {list
                           .filter((d) => d.type !== "scene")

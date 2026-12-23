@@ -18,7 +18,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader, Input, Label } from "@/components/ui/primitives";
 import { DEMO } from "@/lib/demo/config";
-import { useHub } from "@/lib/hub/hub-store";
+import { hubClient, useHub } from "@/lib/hub/hub-store";
+import type { Automation } from "@/lib/hub/automation-contract";
 import { useBuilding } from "@/lib/core/building-store";
 import { useT } from "@/lib/i18n";
 import { byteToPercent, decodeOnOff, encodeOnOff, percentToByte, type DptId } from "@/lib/knx/dpt";
@@ -196,8 +197,76 @@ function KnxWorkspace() {
           <span className="text-[11px] text-ink-400">{t("studio.localOnly")}</span>
         </div>
         <DptConsole rows={rows} />
+        <TopologyPanel rows={rows} />
       </div>
     </Card>
+  );
+}
+
+/** Area/Line topology derived from the project (main/middle groups) + device/room/automation mapping. */
+function TopologyPanel({ rows }: { rows: GaMapping[] }) {
+  const { t } = useT();
+  const devices = useHub((s) => s.devices);
+  const status = useHub((s) => s.status);
+  const snapshot = useBuilding((s) => s.snapshot);
+  const [automations, setAutomations] = useState<Automation[]>([]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    let live = true;
+    void hubClient().automations().then((r) => { if (live) setAutomations(r.automations); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [status]);
+
+  const areas = new Map<string, GaMapping[]>();
+  for (const row of rows) {
+    const parts = row.address.split("/");
+    const key = parts.length >= 2 ? `${parts[0]}/${parts[1]}` : parts[0] ?? "?";
+    areas.set(key, [...(areas.get(key) ?? []), row]);
+  }
+  const roomOf = (deviceId: string) => {
+    const d = devices[deviceId];
+    const room = snapshot?.rooms.find((r) => r.id === d?.metadata.roomId);
+    return room?.name ?? d?.metadata.room ?? "—";
+  };
+  const mappedDevices = [...new Set(rows.map((r) => r.deviceId).filter(Boolean))];
+  const automationsFor = (deviceId: string) =>
+    automations.filter((a) =>
+      a.definition.actions.some((x) => x.deviceId === deviceId) ||
+      a.definition.triggers.some((x) => x.deviceId === deviceId),
+    );
+
+  return (
+    <div className="rounded-xl border border-ink-700 bg-ink-900/50 p-3" data-testid="knx-topology">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-200">{t("studio.topology")}</h3>
+      <p className="mt-0.5 text-[11px] text-ink-400">{t("studio.topologyHint")}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {[...areas.entries()].map(([area, list]) => (
+          <span key={area} className="rounded-lg border border-ink-600 px-2 py-1 font-mono text-[11px] text-ink-100" dir="ltr">
+            {area}{/* */} · {list.length}
+          </span>
+        ))}
+        {areas.size === 0 ? <span className="text-xs text-ink-400">—</span> : null}
+      </div>
+      <h4 className="mt-3 text-xs font-semibold uppercase tracking-wider text-ink-200">{t("studio.mapping")}</h4>
+      {mappedDevices.length === 0 ? <p className="mt-1 text-xs text-ink-400">{t("studio.mappingEmpty")}</p> : (
+        <div className="mt-1 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-start text-xs">
+            <thead><tr className="text-ink-400"><th className="py-1 pe-2">{t("studio.device")}</th><th className="py-1 pe-2">{t("studio.room")}</th><th className="py-1 pe-2">{t("studio.address")}</th><th className="py-1">{t("studio.automationsFor")}</th></tr></thead>
+            <tbody>
+              {mappedDevices.map((id) => (
+                <tr key={id} className="border-t border-ink-700/60 text-ink-200">
+                  <td className="py-1.5 pe-2" dir="auto">{devices[id]?.name ?? id}</td>
+                  <td className="py-1.5 pe-2" dir="auto">{roomOf(id)}</td>
+                  <td className="py-1.5 pe-2 font-mono" dir="ltr">{rows.filter((r) => r.deviceId === id).map((r) => r.address).join(", ")}</td>
+                  <td className="py-1.5" dir="auto">{automationsFor(id).map((a) => a.name).join(", ") || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 

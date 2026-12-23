@@ -1885,6 +1885,7 @@ export const fr: Messages = {
     },
   },
   twin: {
+    allFloors: "Tous les étages",
     title: "Jumeau du bâtiment",
     hint: "État rapporté, pièce par pièce. Touchez une lumière, une prise ou un ventilateur pour l’actionner ; le reste ouvre les détails.",
   },
@@ -1896,6 +1897,9 @@ export const fr: Messages = {
   },
 
   auto: {
+    export: "Exporter",
+    import: "Importer",
+    importInvalid: "Ce fichier n’est pas un export d’automatisation SE7ENX.",
     title: "Studio d’automatisation",
     subtitle: "Automatisations visuelles : déclencheurs, conditions et actions — validées face à vos appareils réels avant l’enregistrement.",
     needHub: "Connectez un Hub SE7ENX (ou ouvrez la démo publique) pour créer et exécuter des automatisations.",
@@ -1946,6 +1950,11 @@ export const fr: Messages = {
     markRead: "Tout marquer lu",
   },
   studio: {
+    topology: "Topologie zone / ligne",
+    topologyHint: "Dérivée des adresses du projet (groupes principal/intermédiaire). Les compteurs sont des adresses par zone/ligne.",
+    mapping: "Correspondance appareils & pièces",
+    mappingEmpty: "Aucun appareil n’est encore relié à une adresse de groupe.",
+    automationsFor: "Automatisations",
     title: "Engineering Studio",
     subtitle: "Espace professionnel pour les intégrations, adresses de groupe, datapoints et l’aide à la mise en service.",
     demoNote: "Démo : le projet KNX, le moniteur de groupe, l’appairage Zigbee et la mise en service Matter ci-dessous sont des simulations. Ils ne touchent ni bus ni réseau réel.",
@@ -2049,5 +2058,30 @@ export const fr: Messages = {
     communityTitle: "Communauté SE7ENX",
     communityBody: "Fondée et dirigée par Abdelkhalek Mammeri. Aidez sur les intégrations, la compatibilité, les traductions, l’accessibilité, les tests et le jumeau numérique — les contributeurs sont crédités équitablement et clairement.",
     communityNote: "Les canaux communautaires sont en préparation. En attendant leur publication officielle ici, utilisez GitHub Discussions et Issues du dépôt du projet — aucun Discord ou groupe non officiel n’est approuvé.",
+  },
+
+  health: {
+    title: "Santé du bâtiment & énergie",
+    subtitle: "Uniquement ce que vos appareils rapportent : disponibilité, alarmes, capteurs silencieux et puissance mesurée.",
+    online: "En ligne",
+    offline: "Hors ligne",
+    powerNow: "Puissance actuelle",
+    noPower: "Aucun appareil ne rapporte de puissance pour l’instant.",
+    temperatures: "Températures",
+    issues: "À surveiller",
+    noIssues: "Tout rapporte normalement.",
+    timeline: "Chronologie de l’appareil",
+    timelineEmpty: "Aucun événement enregistré pour cet appareil.",
+  },
+  start: {
+    title: "Bien démarrer",
+    subtitle: "Cinq choses à essayer dans la démo. Cochez-les au fur et à mesure — la progression reste dans ce navigateur.",
+    step1: "Ouvrez le bâtiment démo et regardez le jumeau numérique",
+    step2: "Touchez une lumière, un volet ou une prise dans le jumeau pour le commander",
+    step3: "Simulez la routine du matin dans le Studio d’automatisation",
+    step4: "Validez le projet d’adresses de groupe KNX dans l’Engineering Studio",
+    step5: "Découvrez l’appairage Zigbee, la mise en service Matter et le centre de compatibilité",
+    open: "Ouvrir",
+    done: "Fait",
   },
 };

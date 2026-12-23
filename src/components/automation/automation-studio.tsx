@@ -9,8 +9,8 @@
  * demo the same API is served by the simulated in-browser hub, so everything below works —
  * against simulated devices, labelled as such.
  */
-import { Bell, Clock, FlaskConical, History, Play, Plus, Sparkles, Trash2, Workflow, Zap } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bell, Clock, Download, FlaskConical, History, Play, Plus, Sparkles, Trash2, Upload, Workflow, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader, Input, Label, Switch } from "@/components/ui/primitives";
 import { describeError } from "@/lib/adapters/types";
@@ -116,6 +116,31 @@ export function AutomationStudio() {
   const [lastTrace, setLastTrace] = useState<{ name: string; trace: AutomationRun["trace"]; status: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  const exportAutomation = (a: Automation) => {
+    const blob = new Blob([JSON.stringify({ name: a.name, enabled: a.enabled, definition: a.definition }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `se7enx-automation-${a.id}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importAutomation = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as { name?: string; enabled?: boolean; definition?: AutomationDefinition };
+      if (!parsed.definition || !Array.isArray(parsed.definition.triggers) || !Array.isArray(parsed.definition.actions)) {
+        throw new Error(t("auto.importInvalid"));
+      }
+      // The hub compiles the definition against the live registry: invalid imports are refused there.
+      await hubClient().createAutomation(parsed.name?.trim() || t("auto.untitled"), parsed.enabled !== false, parsed.definition);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error && err.message === t("auto.importInvalid") ? err.message : describeError(err).message);
+    }
+  };
 
   const deviceList = useMemo(() => Object.values(devices), [devices]);
   const controllable = useMemo(() => deviceList.filter((d) => d.commands.length > 0), [deviceList]);
@@ -186,9 +211,16 @@ export function AutomationStudio() {
           subtitle={t("auto.subtitle")}
           icon={<Workflow className="h-4 w-4" />}
           actions={canEdit ? (
-            <Button variant="primary" size="sm" onClick={() => setDraft(emptyDraft())} data-testid="automation-new">
-              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("auto.new")}
-            </Button>
+            <div className="flex gap-1.5">
+              <Button variant="outline" size="sm" onClick={() => importRef.current?.click()} data-testid="automation-import">
+                <Upload className="h-3.5 w-3.5" aria-hidden /> {t("auto.import")}
+              </Button>
+              <input ref={importRef} type="file" accept=".json,application/json" className="hidden" aria-label={t("auto.import")}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAutomation(f); e.target.value = ""; }} />
+              <Button variant="primary" size="sm" onClick={() => setDraft(emptyDraft())} data-testid="automation-new">
+                <Plus className="h-3.5 w-3.5" aria-hidden /> {t("auto.new")}
+              </Button>
+            </div>
           ) : null}
         />
         <div className="space-y-3 p-4 pt-0">
@@ -221,6 +253,9 @@ export function AutomationStudio() {
                   </> : null}
                   <Button variant="ghost" size="sm" onClick={() => void hubClient().automationRuns(a.id).then((h) => setRuns((r) => ({ ...r, [a.id]: h.runs }))).catch((e) => setError(describeError(e).message))}>
                     <History className="h-3.5 w-3.5" aria-hidden /> {t("auto.history")}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => exportAutomation(a)} data-testid={`automation-export-${a.id}`}>
+                    <Download className="h-3.5 w-3.5" aria-hidden /> {t("auto.export")}
                   </Button>
                   {canEdit ? <>
                     <Button variant="ghost" size="sm" onClick={() => setDraft(toDraft(a))}>{t("auto.edit")}</Button>
