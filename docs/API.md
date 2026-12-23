@@ -375,3 +375,25 @@ se7enx-bridge users                       # list accounts
 se7enx-bridge reset-password <username>   # prints a one-time reset code (30 min); enter it in "I have a reset code"
 # Docker: docker compose exec se7enx se7enx-bridge reset-password <username>
 ```
+
+### Automations, scenes and notifications (Automation Studio)
+
+All routes require a session; the permission column is enforced server-side. Definitions are
+compiled against the live device registry on save: `422 AUTOMATION_INVALID` names the first
+problem (`path: message`); nothing is saved when an error-severity issue exists. Runs go
+through `DeviceRegistry.execute`, so the emergency stop, real-control gate, rate limits and
+KNX allowlist apply as for a manual command. `notification` events are pushed on `GET /events`
+to sessions whose role may see the notification's audience.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /automations` → `{automations, scenes}` | `automation.view` | Each automation includes `lastRun` |
+| `POST /automations` `{name, enabled, definition}` → 201 | `automation.edit` | Definition: `{triggers[≤5], conditions[≤10], actions[≤20], cooldownS}`; triggers `time` / `device_state` / `manual`; conditions `time_window` / `weekday` / `device_state`; actions `command` / `scene` / `notify` / `delay` (total delay ≤ 3600 s) |
+| `PUT /automations/{id}` · `DELETE /automations/{id}` (204) | `automation.edit` | |
+| `POST /automations/{id}/enabled` `{enabled}` | `automation.run` | |
+| `POST /automations/{id}/run` `{dryRun}` | `automation.run` | Dry-run sends nothing and returns the would-send trace; a real run returns `{status: succeeded|failed|conditions_not_met|skipped, trace[{step, ok, detail}]}` |
+| `GET /automations/{id}/runs` | `automation.view` | Newest first, with traces and actor |
+| `GET /scenes` · `POST /scenes` (201) · `DELETE /scenes/{id}` | `automation.view` / `automation.edit` | Deleting a scene used by an automation → `409 SCENE_IN_USE` |
+| `POST /scenes/{id}/run` `{dryRun}` | `scene.run` | |
+| `GET /notifications[?unread=1]` → `{notifications, unread}` | `device.view` | Audience-filtered (`all`, `perm:<permission>`, `user:<id>`) |
+| `POST /notifications/read` `{ids?}` → `{unread}` | `device.view` | Omit `ids` to mark all read; account sessions only |

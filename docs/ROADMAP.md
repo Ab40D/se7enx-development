@@ -29,16 +29,16 @@ Assistant (server-side), simulated devices, safety stop, first-test gate, Docker
 
 ## M2 — Building operations UX
 
-⬜ Workspace navigation (Home, Rooms, Devices, Experience, Talk, Automations, Studio, Activity,
-Settings) · ⬜ monochrome design system + light/dark themes · ⬜ capability-driven tiles (lights,
-covers, HVAC/thermostats, sensors, energy) · ⬜ search/filter/saved views · ⬜ notifications & alarms ·
+🟡 Workspace navigation (Home, Rooms, Devices, Experience, Talk, Automations, Studio, Activity,
+Settings) — Automations and Studio tabs added 2026-12-23 · ⬜ monochrome design system + light/dark themes · ⬜ capability-driven tiles (lights,
+covers, HVAC/thermostats, sensors, energy) · ⬜ search/filter/saved views · ✅ notifications & alarms (hub API + Studio, 2026-12-23) ·
 ⬜ room-scoped, time-boxed access (I-15) · ⬜ health page.
 
 ## M3 — Automation engine
 
-⬜ Scenes, schedules (incl. sun events), rules (triggers/conditions/actions) · ⬜ compiler/validator
-against the capability registry (I-03) · ⬜ dry-run sandbox on the simulated twin · ⬜ execution
-traces, partial-failure reporting · ⬜ "Why?" explainer (I-02).
+✅ Scenes, schedules and rules (triggers/conditions/actions) with a compiler/validator against
+the capability registry, dry-run, execution traces and partial-failure reporting (2026-12-23,
+hub API + Automation Studio; demo implements the same API) · ⬜ sun events · ⬜ "Why?" explainer (I-02).
 
 ## M4 — Integration SDK and new protocols
 
@@ -60,7 +60,8 @@ encouragement, multilingual tutorials.
 
 ## M7 — Engineering Studio
 
-⬜ 2D floor plans + device placement (3D twin where useful) · ⬜ address/point mapping inspector ·
+🟡 2D floor plans + device placement (3D twin where useful) · ✅ address/point mapping inspector
+(KNX group-address project editor in Engineering Studio, 2026-12-23) ·
 ⬜ ETS/HA semantic import (I-13) · ⬜ change sets + approvals (I-10) · ⬜ expected-vs-observed (I-04) ·
 ⬜ templates · ⬜ Brick/Haystack export.
 

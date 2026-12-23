@@ -1,7 +1,9 @@
 # Before anything here becomes public
 
 - [ ] Choose the canonical public repository (this one, `NEXORA`, or `se7enx`). Do not create another copy.
-- [ ] Decide the licence ([LICENSING_ANALYSIS.md](LICENSING_ANALYSIS.md)); add `LICENSE`.
+- [x] Decide the licence ([LICENSING_ANALYSIS.md](LICENSING_ANALYSIS.md)). MIT approved by
+      the founder 2026-12-23; `LICENSE` (Copyright (c) 2026 Abdelkhalek Mammeri) is in place
+      and consistent with `package.json` / `pyproject.toml`.
 - [ ] Scan **all history**: `gitleaks detect --log-opts=--all`; review Actions logs and artifacts, release assets.
 - [ ] Rotate anything ever exposed. Do not rely on deleting it.
 - [ ] Review images, screenshots and fixtures for addresses, names, serial numbers.

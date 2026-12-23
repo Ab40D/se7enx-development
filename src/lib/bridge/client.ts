@@ -54,6 +54,28 @@ import {
   type MqttMessage,
   type MqttProposal,
 } from "@/lib/hub/contract";
+export interface TimelineEntry {
+  id: number | string;
+  at: number | string;
+  action: string;
+  outcome: string;
+  source: string;
+  actor?: string | null;
+  details: Record<string, unknown>;
+}
+
+import {
+  AutomationRunSchema,
+  AutomationsResponseSchema,
+  AutomationSchema,
+  HubSceneSchema,
+  NotificationsResponseSchema,
+  type Automation,
+  type AutomationDefinition,
+  type AutomationRun,
+  type HubNotification,
+  type HubScene,
+} from "@/lib/hub/automation-contract";
 import { z } from "zod";
 import {
   AccountSessionSchema,
@@ -497,6 +519,83 @@ export class BridgeClient {
     body: { step: "read" | "switch" | "observe" | "reset"; requestId: string; value?: "on" | "off"; observed?: boolean; confirm?: boolean },
   ): Promise<CommissioningStepResult> {
     return this.request("POST", `/devices/${encodeURIComponent(id)}/commissioning`, CommissioningStepResultSchema, body, { timeoutMs: 20000 });
+  }
+
+  // ---- Automation Studio: automations, scenes, notifications (hub >= 2.1) ----
+
+  automations(): Promise<{ automations: Automation[]; scenes: HubScene[] }> {
+    return this.request("GET", "/automations", AutomationsResponseSchema);
+  }
+
+  createAutomation(name: string, enabled: boolean, definition: AutomationDefinition): Promise<Automation> {
+    return this.request("POST", "/automations", AutomationSchema, { name, enabled, definition }, { timeoutMs: 20000 });
+  }
+
+  updateAutomation(id: string, name: string, enabled: boolean, definition: AutomationDefinition): Promise<Automation> {
+    return this.request("PUT", `/automations/${encodeURIComponent(id)}`, AutomationSchema, { name, enabled, definition }, { timeoutMs: 20000 });
+  }
+
+  async deleteAutomation(id: string): Promise<void> {
+    await this.request("DELETE", `/automations/${encodeURIComponent(id)}`, null);
+  }
+
+  setAutomationEnabled(id: string, enabled: boolean): Promise<Automation> {
+    return this.request("POST", `/automations/${encodeURIComponent(id)}/enabled`, AutomationSchema, { enabled });
+  }
+
+  runAutomation(id: string, dryRun: boolean): Promise<AutomationRun> {
+    return this.request("POST", `/automations/${encodeURIComponent(id)}/run`, AutomationRunSchema, { dryRun }, { timeoutMs: 30000 });
+  }
+
+  automationRuns(id: string): Promise<{ runs: AutomationRun[] }> {
+    return this.request("GET", `/automations/${encodeURIComponent(id)}/runs`, z.object({ runs: z.array(AutomationRunSchema) }));
+  }
+
+  createScene(name: string, actions: AutomationDefinition["actions"]): Promise<HubScene> {
+    return this.request("POST", "/scenes", HubSceneSchema, { name, actions }, { timeoutMs: 20000 });
+  }
+
+  async deleteScene(id: string): Promise<void> {
+    await this.request("DELETE", `/scenes/${encodeURIComponent(id)}`, null);
+  }
+
+  runScene(id: string, dryRun: boolean): Promise<{ scene: string; status: string; trace: AutomationRun["trace"] }> {
+    return this.request(
+      "POST",
+      `/scenes/${encodeURIComponent(id)}/run`,
+      z.object({ scene: z.string(), status: z.string(), trace: z.array(z.object({ step: z.string(), ok: z.boolean(), detail: z.string() })) }),
+      { dryRun },
+      { timeoutMs: 30000 },
+    );
+  }
+
+  deviceTimeline(id: string): Promise<{ deviceId: string; entries: TimelineEntry[] }> {
+    return this.request(
+      "GET",
+      `/devices/${encodeURIComponent(id)}/timeline`,
+      z.object({
+        deviceId: z.string(),
+        entries: z.array(
+          z.object({
+            id: z.union([z.number(), z.string()]),
+            at: z.union([z.number(), z.string()]),
+            action: z.string(),
+            outcome: z.string(),
+            source: z.string(),
+            actor: z.string().nullable().optional(),
+            details: z.record(z.string(), z.unknown()).default({}),
+          }),
+        ),
+      }),
+    );
+  }
+
+  notifications(): Promise<{ notifications: HubNotification[]; unread: number }> {
+    return this.request("GET", "/notifications", NotificationsResponseSchema);
+  }
+
+  markNotificationsRead(ids?: number[]): Promise<{ unread: number }> {
+    return this.request("POST", "/notifications/read", z.object({ unread: z.number() }), { ids: ids ?? null });
   }
 
   knxChain(): Promise<KnxChain> {

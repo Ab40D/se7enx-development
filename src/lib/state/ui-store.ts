@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { DEMO } from "@/lib/demo/config";
 
 /** No standalone "building" tab: rooms & building live inside Devices (optional, never forced). */
-export type PanelTab = "home" | "experience" | "connect" | "control" | "gesture" | "voice" | "history" | "devices" | "activity" | "settings";
+export type PanelTab = "home" | "experience" | "connect" | "control" | "gesture" | "voice" | "history" | "devices" | "automations" | "studio" | "activity" | "settings";
 export type AuthDialogView = "signin" | "register" | "reset";
 
 /** localStorage key remembering that the welcome intro was seen (first visit only, Replay any time). */

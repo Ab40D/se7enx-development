@@ -75,12 +75,16 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleRelease lintRelease
-            apk="artifacts/SE7ENX-$SE7ENX_VERSION.apk"
+            apk="artifacts/SE7ENX-Android-$SE7ENX_VERSION.apk"
             cp android/app/build/outputs/apk/release/app-release.apk "$apk"
           else
-            if [ "${{ inputs.require_signing }}" = "true" ]; then echo "::error::Release needs the ANDROID_* signing secrets"; exit 1; fi
+            if [ "${{ inputs.require_signing }}" = "true" ]; then
+              echo "::warning::ANDROID_* signing secrets not configured: publishing this release WITHOUT a signed APK. Add the founder keystore secrets to enable Android."
+              printf '%s\n' "SE7ENX Android is not included in this release: the signed APK requires the founder's ANDROID_* keystore secrets, which are not configured. Debug builds are never official releases." > artifacts/ANDROID-UNAVAILABLE.txt
+              exit 0
+            fi
             "$GITHUB_WORKSPACE/scripts/ci-run.sh" gradle -p android assembleDebug lintDebug
-            apk="artifacts/SE7ENX-$SE7ENX_VERSION-TEST-debug-signed.apk"
+            apk="artifacts/SE7ENX-Android-$SE7ENX_VERSION-TEST-debug-signed.apk"
             cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
           fi
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"

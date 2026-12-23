@@ -25,13 +25,27 @@ const DEMO_CSP = [
 ].join("; ");
 
 export const metadata: Metadata = {
-  title: "SE7ENX — Intelligent Buildings. Human Interaction.",
+  title: "SE7ENX — Give Your Building a Digital Life.",
   description:
-    "A local-first smart-building platform with voice, hand gestures and a digital twin. Try it in the simulated demo or run it on your own hub.",
+    "SE7ENX — Intelligent Buildings. Human Interaction. A local-first intelligent-building platform founded and created by Abdelkhalek Mammeri: Hub, Engineering Studio, Automation Studio and a living Digital Twin. Try the interactive demo or install it on your own hub.",
   applicationName: "SE7ENX",
   authors: [{ name: FOUNDER.name, url: FOUNDER.url }],
   creator: FOUNDER.name,
   manifest: asset("/manifest.webmanifest"),
+  openGraph: {
+    type: "website",
+    siteName: "SE7ENX",
+    title: "SE7ENX — Give Your Building a Digital Life.",
+    description:
+      "Intelligent Buildings. Human Interaction. The local-first intelligent-building platform by Abdelkhalek Mammeri — interactive demo, downloads, documentation and community.",
+    images: [{ url: asset("/images/hero-building.jpg"), alt: "SE7ENX intelligent building at dusk with golden light tracing its floors" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SE7ENX — Give Your Building a Digital Life.",
+    description: "Intelligent Buildings. Human Interaction. Founded and Created by Abdelkhalek Mammeri.",
+    images: [asset("/images/hero-building.jpg")],
+  },
   appleWebApp: { capable: true, title: "SE7ENX", statusBarStyle: "black-translucent" },
   icons: { apple: asset("/icons/apple-touch-icon.png") },
   robots: { index: true, follow: true },

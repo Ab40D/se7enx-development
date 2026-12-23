@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DeviceCard } from "@/components/hub/device-card";
 import { AddDeviceDialog } from "@/components/hub/add-device-dialog";
 import { BuildingTwin } from "@/components/twin/building-twin";
+import { HealthCenter } from "@/components/home/health-center";
 import { Button } from "@/components/ui/button";
 import { CommitSlider } from "@/components/ui/commit-slider";
 import { Callout, Card } from "@/components/ui/primitives";
@@ -42,6 +43,9 @@ import { APPLIANCE, useHub, type CommandResultView } from "@/lib/hub/hub-store";
 import { COLOR_PRESETS, commonOps, presetSwatch, rgbToHex } from "@/lib/hub/light-model";
 import { useFavorites } from "@/lib/hub/use-favorites";
 import { useT } from "@/lib/i18n";
+import { DEMO } from "@/lib/demo/config";
+import { GettingStarted } from "@/components/site/getting-started";
+import { ProductSections } from "@/components/site/product-sections";
 import { useUi } from "@/lib/state/ui-store";
 import { cn } from "@/lib/utils";
 
@@ -558,6 +562,8 @@ export function HomeDashboard() {
 
       <BuildingTwin onOpen={setOpenId} />
 
+      <HealthCenter />
+
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("home.filter.label")}>
         <Segmented
           label={t("home.filter.label")}
@@ -691,6 +697,7 @@ export function HomeDashboard() {
       </div>
 
       {selecting && selectedDevices.length ? <GroupBar selected={selectedDevices} onClear={() => setSelected([])} /> : null}
+      {DEMO ? <><GettingStarted /><ProductSections /></> : null}
       <DeviceDialog id={openId} onClose={() => setOpenId(null)} />
       {canConfigure ? <AddDeviceDialog open={adding} onOpenChange={setAdding} /> : null}
     </div>
