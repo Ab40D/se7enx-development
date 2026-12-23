@@ -1,4 +1,24 @@
-# SE7ENX Smart Light Experience
+# SE7ENX — Intelligent Buildings. Human Interaction.
+
+**Founded and Created by Abdelkhalek Mammeri** · Founder & Project Lead: [@Ab40D](https://github.com/Ab40D)
+
+A local-first smart-building platform: dashboard and building twin, lighting, shutters, climate and security
+devices, voice and hand-gesture interaction, KNX, MQTT, Home Assistant and Shelly, in English, French,
+Arabic and Algerian Darija. Early-stage: **not yet validated on physical equipment**.
+
+```
+phone · tablet · desktop (web / PWA / Android) ──/api/v1──► SE7ENX Hub (Windows or Linux, in your building)
+                                                              └─► KNX · MQTT · Home Assistant · Shelly
+public demo (static site) ──► simulated hub inside the browser (no server, no hardware)
+```
+
+* **Try the demo locally:** `npm ci && npm run build:demo && npm run preview:demo`
+* **What works:** [feature verification matrix](docs/FEATURE_MATRIX.md) · **Install and releases:** [platforms](docs/PLATFORMS.md)
+* **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Community:** [contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md), [support](SUPPORT.md), [security](SECURITY.md)
+
+---
+
+## Smart Light Experience
 
 Control a real **KNX** light with **hand gestures**, **voice** and **manual controls** —
 or try everything instantly in a clearly labelled **simulation**. A premium 3D lamp

@@ -1,0 +1,19 @@
+name: MQTT
+description: MQTT
+labels: ["mqtt"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do **not** include passwords, tokens, setup codes, IP addresses of your network or building, or unredacted logs/screenshots. Security problems: see SECURITY.md."
+  - type: textarea
+    id: broker
+    attributes: { label: "Broker and version" }
+    validations: { required: true }
+  - type: textarea
+    id: payload
+    attributes: { label: "Anonymised topic and payload example" }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: "Behaviour" }
+    validations: { required: true }
