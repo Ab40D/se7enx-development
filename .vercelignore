@@ -1,14 +1,12 @@
-# The SE7ENX Bridge runs on the customer's LAN, never on Vercel.
-bridge/
-tests/
-playwright-report/
-test-results/
-docs/
+# The SE7ENX Hub (Python bridge) runs on the customer's LAN, never on Vercel.
+# Patterns are ANCHORED to the repo root on purpose: unanchored `bridge/`
+# also matches src/lib/bridge/ (gitignore semantics), which once deleted the
+# web app's own bridge client from the deployment and broke the build.
+/bridge/
+/tests/
+/audit/
+/docs/
+/playwright-report/
+/test-results/
 *.md
 !README.md
-
-# Security audit probes and their raw results are not part of the deployment.
-audit/
-# NOTE: bare filenames match at ANY depth here; listing client.ts once deleted
-# src/lib/bridge/{client,contract,sse}.ts from the deployment and broke the
-# website build (module not found). Never list bare source filenames.
