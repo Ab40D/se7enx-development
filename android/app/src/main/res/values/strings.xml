@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SE7ENX</string>
+    <string name="connect_title">Connect to your SE7ENX Hub</string>
+    <string name="connect_hint">Hub address, e.g. https://192.168.1.20:8787</string>
+    <string name="connect">Connect</string>
+    <string name="bad_address">Use https://, or http:// only for an address on your own network.</string>
+    <string name="unreachable">The hub could not be reached. Check the address and your network.</string>
+    <string name="about">SE7ENX — Founded and Created by Abdelkhalek Mammeri</string>
+</resources>

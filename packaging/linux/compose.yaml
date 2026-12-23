@@ -1,0 +1,21 @@
+# SE7ENX Hub from a release image. See docs/PLATFORMS.md.
+#   docker load -i se7enx-hub-<version>-linux-<arch>.tar.gz && docker compose up -d
+name: se7enx
+services:
+  hub:
+    image: se7enx/hub:${SE7ENX_VERSION:?set SE7ENX_VERSION in .env}
+    restart: unless-stopped
+    ports:
+      # This machine only by default. Set SE7ENX_BIND=0.0.0.0 to allow your LAN. Never expose to the internet.
+      - "${SE7ENX_BIND:-127.0.0.1}:8787:8787"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+volumes:
+  data:

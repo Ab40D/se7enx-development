@@ -1,0 +1,22 @@
+name: CodeQL
+# Code scanning is free for public repositories. On a private repository it needs GitHub Advanced
+# Security, so this workflow only runs once the repository is public.
+on:
+  push: { branches: ["main"] }
+  pull_request: { branches: ["main"] }
+  schedule: [{ cron: "17 4 * * 1" }]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  analyze:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with: { languages: "${{ matrix.language }}" }
+      - uses: github/codeql-action/analyze@v3

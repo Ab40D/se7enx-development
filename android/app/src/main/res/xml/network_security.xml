@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home hubs often use plain HTTP on the LAN; MainActivity only allows HTTP to private addresses.
+     User-installed CAs are trusted so the hub's local HTTPS certificate works. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

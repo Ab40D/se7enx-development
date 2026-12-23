@@ -1,0 +1,76 @@
+name: CI
+on:
+  push:
+    branches: ["main", "arena/**", "demo-readiness"]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    name: Web (lint, types, unit, builds, demo E2E)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:demo
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:demo
+  bridge:
+    name: Hub (ruff, pytest, audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python -m pip install -c bridge/constraints.txt -e "bridge[dev]" pip-audit
+      - run: ruff check . && ruff format --check .
+        working-directory: bridge
+      - run: python -m pytest -q
+        working-directory: bridge
+      - run: pip-audit -r bridge/constraints.txt
+  e2e:
+    name: E2E (web + hub with fake KNX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: npm ci && npm run build
+      - run: python -m venv bridge/.venv && bridge/.venv/bin/pip install -c bridge/constraints.txt -e "bridge[dev]"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  appliance:
+    name: Docker appliance (build, health, browser tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: docker build -t se7enx/hub:ci .
+      - run: >
+          docker run -d --name hub -p 127.0.0.1:8787:8787
+          -e SE7ENX_SAMPLE_DEVICES=true -e SE7ENX_PAIRING_CODE=APPL-TEST1 se7enx/hub:ci
+      - run: timeout 90 sh -c 'until curl -fs http://127.0.0.1:8787/api/v1/health; do sleep 2; done'
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.appliance.config.ts
+        env:
+          APPLIANCE_PAIRING_CODE: APPL-TEST1
+      - if: failure()
+        run: docker logs hub
