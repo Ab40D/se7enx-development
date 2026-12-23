@@ -45,13 +45,14 @@ number. Until then, do nothing below.
    `Ab40D/se7enx-development` is private, `Ab40D/NEXORA` is public — see
    `docs/LICENSING_ANALYSIS.md`). Do not create another copy. Merge this branch only into
    the chosen repository, by pull request, after review.
-2. Create `Ab40D/se7enx-downloads` (public, empty is fine) — the release workflow and the
-   in-app Download Center both point there (`src/lib/project.ts`,
-   `distribution/downloads-repo/README.md`). Alternative: set the Actions variable
-   `DOWNLOADS_REPO` to another `owner/repo`.
+2. Downloads live on the canonical repository's GitHub Releases (the Download Center and
+   `release.yml` both point there). A dedicated `Ab40D/se7enx-downloads` repository remains
+   optional: if the founder creates it later, move releases unchanged — the prepared front
+   page is `distribution/downloads-repo/README.md`. (The launch session's token could not
+   create repositories, so v0.1.0 ships on the canonical repo.)
 3. In the canonical repository: Settings, then Secrets and variables, then Actions:
-   - `DOWNLOADS_TOKEN`: fine-grained PAT, **Contents: read and write on the downloads
-     repository only**.
+   - (Optional, only for a future dedicated downloads repo) `DOWNLOADS_TOKEN`: fine-grained
+     PAT, **Contents: read and write on that repository only**.
    - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
      `ANDROID_KEY_PASSWORD` (from your release keystore; keep the keystore itself offline).
    - Create the `release` environment (optionally with required reviewers — recommended).
@@ -83,7 +84,7 @@ release — signed APKs start shipping the moment the secrets exist); Windows
 `SE7ENX-Windows-Hub-x64-Setup-VERSION.exe`, install/health/restart/update/uninstall
 smoke-tested on windows-2022; demo site `SE7ENX-demo-site-VERSION.tar.gz`), then generates
 `SHA256SUMS.txt` and release notes (`scripts/release-notes.sh`), then publishes everything
-to the downloads repository's GitHub Release. Nothing is published if any earlier job
+to this repository's GitHub Release. Nothing is published if any earlier job
 fails. Verify after the run: open the release, check every asset and `SHA256SUMS.txt`, and
 run `sha256sum -c SHA256SUMS.txt --ignore-missing` on a downloaded set.
 
@@ -154,8 +155,8 @@ run `sha256sum -c SHA256SUMS.txt --ignore-missing` on a downloaded set.
 
 1. ~~Approve the MIT `LICENSE`~~ — **done**: MIT approved by the founder 2026-12-23 (G1).
 2. Which repository becomes the canonical public home (G2).
-3. Create `Ab40D/se7enx-downloads` (or choose `DOWNLOADS_REPO`) + the `DOWNLOADS_TOKEN`
-   secret (G3).
+3. ~~Create `Ab40D/se7enx-downloads`~~ — resolved: releases live on the canonical repo
+   (G3). Create the downloads repo later only if you want a dedicated mirror.
 4. Android keystore: generate and add the four `ANDROID_*` secrets (G4).
 5. First public version number and when to tag it (G7).
 6. Demo hosting target (Step 4) and Discord server creation (N2).

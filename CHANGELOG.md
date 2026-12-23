@@ -2,6 +2,12 @@
 
 ## Community Preview RC — 2026-12-23
 
+_Launch execution, repository (same day):_ the launch token cannot create repositories, so
+v0.1.0 releases publish on the canonical repository itself: `.github/workflows/release.yml`
+now releases with the built-in token, and the Download Center points at the real
+`…/se7enx-development/releases` URL. `distribution/downloads-repo/` remains the prepared
+front page for an optional future dedicated downloads repository.
+
 _Launch execution (same day):_ artifact names aligned to the official product files
 (`SE7ENX-Windows-Hub-x64-Setup-VERSION.exe`, `SE7ENX-Android-VERSION.apk`); the release no
 longer dies when Android signing secrets are absent — it publishes the verified artifacts

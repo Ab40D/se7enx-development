@@ -7,6 +7,6 @@ export const FOUNDER_LINKS = {
   portfolio: "https://se7en-bay.vercel.app/",
 } as const;
 export const REPO_URL = "https://github.com/Ab40D/se7enx-development";
-export const DOWNLOADS_URL = "https://github.com/Ab40D/se7enx-downloads";
+export const DOWNLOADS_URL = "https://github.com/Ab40D/se7enx-development/releases";
 export const SLOGAN = "Give Your Building a Digital Life.";
 export const TAGLINE = "Intelligent Buildings. Human Interaction.";

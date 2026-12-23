@@ -1,12 +1,13 @@
 name: Release
-# Tag vX.Y.Z: test -> build -> checksum -> publish to the public downloads repository.
-# Needs: ANDROID_* signing secrets and DOWNLOADS_TOKEN (fine-grained token, "Contents: read and
-# write" on the downloads repository ONLY). Nothing is published if any earlier job fails.
+# Tag vX.Y.Z: test -> build -> checksum -> publish a GitHub Release on THIS repository
+# (the canonical public source; releases carry the verified artifacts + SHA256SUMS.txt).
+# Android joins automatically once the founder adds the ANDROID_* signing secrets.
+# Nothing is published if any earlier job fails.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   version:
     runs-on: ubuntu-24.04
@@ -37,6 +38,5 @@ jobs:
           scripts/release-notes.sh "${{ needs.version.outputs.version }}" artifacts > notes.md
       - name: Publish release
         env:
-          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
-          REPO: ${{ vars.DOWNLOADS_REPO || 'Ab40D/se7enx-downloads' }}
-        run: gh release create "${GITHUB_REF_NAME}" artifacts/* --repo "$REPO" --title "SE7ENX ${{ needs.version.outputs.version }}" --notes-file notes.md
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${GITHUB_REF_NAME}" artifacts/* --title "SE7ENX ${{ needs.version.outputs.version }}" --notes-file notes.md
