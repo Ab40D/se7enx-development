@@ -6,12 +6,28 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const invite = 'https://discord.gg/mbAgnsdsG';
+const inviteUrl = new URL(invite);
 const failures = [];
 const check = (condition, message) => {
   if (!condition) failures.push(message);
 };
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 const exists = (relative) => fs.existsSync(path.join(root, relative));
+const hasOfficialInvite = (text) => {
+  const candidates = text.match(/https:\/\/[^\s<>()"']+/g) ?? [];
+  return candidates.some((candidate) => {
+    // Accept punctuation around a plain URL, but never accept a different host,
+    // path, query, fragment, port, or userinfo as the official invitation.
+    const normalized = candidate.replace(/[.,;\]]+$/, '');
+    try {
+      const url = new URL(normalized);
+      return url.origin === inviteUrl.origin && url.pathname === inviteUrl.pathname &&
+        url.search === '' && url.hash === '' && url.username === '' && url.password === '';
+    } catch {
+      return false;
+    }
+  });
+};
 
 const required = [
   'LICENSE', 'LICENSE-DOCS', 'NOTICE', 'TRADEMARKS.md', 'README.md',
@@ -95,7 +111,7 @@ for (const file of discordFiles) {
     failures.push(`${file}: missing Discord integration file`);
     continue;
   }
-  check(read(file).includes(invite), `${file}: official Discord invite missing`);
+  check(hasOfficialInvite(read(file)), `${file}: official Discord invite missing`);
 }
 for (const file of discordFiles) {
   if (!exists(file)) continue;
