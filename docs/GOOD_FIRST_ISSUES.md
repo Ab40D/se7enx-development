@@ -1,9 +1,12 @@
 # Good first issues — start contributing in minutes
 
-**SE7ENX — Founded and Created by Abdelkhalek Mammeri.** The founder keeps the product
-vision and release leadership; contributors keep their copyright and are credited by name
-(`CONTRIBUTING.md`, `GOVERNANCE.md`). Route: **Discover → Try → Join → Choose an Issue →
-Contribute → Get Recognized.**
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D**
+**Copyright © 2026 Abdelkhalek Mammeri**
+
+The founder keeps the product vision and release leadership; contributors keep their
+copyright and are credited by name (`CONTRIBUTING.md`, `GOVERNANCE.md`). Route:
+**Discover → Try → Join → Choose an Issue → Contribute → Get Recognized.**
 
 ## Run SE7ENX locally first
 
@@ -35,5 +38,6 @@ cd bridge && .venv/bin/python -m pytest   # Hub tests
   or screenshots.
 - Small pull requests with tests beat large unverifiable ones.
 
-Questions: GitHub Discussions on the project repository (Discord invite will be added to
-`docs/COMMUNITY.md` when the official server opens).
+Questions: use GitHub Discussions or the official [SE7ENX Discord](https://discord.gg/mbAgnsdsG).
+Please follow the [Code of Conduct](../CODE_OF_CONDUCT.md) and never post secrets or personal
+network details.

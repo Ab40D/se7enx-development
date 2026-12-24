@@ -1,11 +1,16 @@
 # Launch campaign — SE7ENX Community Preview (drafts for the founder)
 
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D**
+**Copyright © 2026 Abdelkhalek Mammeri**
+
 All texts below are **drafts**: review, edit and post them under your own name. Nothing
 here may be published as-is by automation, and nothing in them is invented — capabilities
-match `docs/FEATURE_MATRIX.md`. Discord items are blocked until the official server exists
-(G-blocker list in `docs/FOUNDER_REVIEW.md`); do not post a placeholder invite.
+match `docs/FEATURE_MATRIX.md`.
 
 Release identity: **SE7ENX Community Preview** — "Give Your Building a Digital Life."
+Software is Apache-2.0 prospectively from the governance upgrade merge; v0.1.0 and earlier
+remain MIT. Original documentation is CC BY-NC-SA 4.0; see `docs/LICENSING.md`.
 
 ## 1. Website launch post
 
@@ -21,8 +26,9 @@ Release identity: **SE7ENX Community Preview** — "Give Your Building a Digital
 > could see, understand and control — without handing it to a cloud?
 > Today I'm opening the SE7ENX Community Preview: a local-first Hub, an Engineering Studio
 > for KNX work, a visual Automation Studio, and a Digital Twin that reacts as devices
-> report their state. It's open source (MIT), documented end to end, and the demo runs in
-> your browser with clearly labelled simulations.
+> report their state. The governance upgrade licenses the software under Apache-2.0;
+> v0.1.0 and earlier remain MIT, and the original documentation is CC BY-NC-SA 4.0.
+> The demo runs in your browser with clearly labelled simulations.
 > It's a preview and it says so: Zigbee/Matter are simulated until the native stacks land,
 > hardware validation is the next step, and every download shows its real status.
 > Try it, install it, break it, and help me build it. — Abdelkhalek Mammeri, Founder &
@@ -31,19 +37,22 @@ Release identity: **SE7ENX Community Preview** — "Give Your Building a Digital
 ## 3. GitHub release description (template)
 
 > ## SE7ENX Community Preview vX.Y.Z
-> Founded and Created by Abdelkhalek Mammeri. Licence: MIT.
+> Founded and Created by Abdelkhalek Mammeri. Software: Apache-2.0 from the governance
+> upgrade merge; v0.1.0 and earlier: MIT. Original documentation: CC BY-NC-SA 4.0.
 > **Verify downloads:** `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 > Assets: Windows Hub installer (unsigned — SmartScreen will warn), Linux Docker images
-> (amd64/arm64) + Compose, Android APK (signed), demo site archive.
+> (amd64/arm64) + Compose, demo site archive; Android APK only when release signing is configured.
 > Start: docs/INSTALLATION.md · Demo: [official demo URL] · Guide: docs/GETTING_STARTED.md
 > Known limitations: Zigbee/Matter simulated in the demo only; physical KNX validation in
 > progress; iOS via PWA (no IPA). Full status: docs/FEATURE_MATRIX.md.
 
-## 4. Discord launch announcement (template — post only once the server exists)
+## 4. Discord launch announcement (official community)
 
+> Official community: https://discord.gg/mbAgnsdsG
+>
 > Welcome to SE7ENX. This is the official community of the independent intelligent-building
-> platform founded by Abdelkhalek Mammeri. Start in #welcome, try the demo, then tell us
-> what you're building. Rules: be kind, share real setups, label simulations as simulations.
+> platform founded by Abdelkhalek Mammeri. Say hello, try the demo, then tell us what you're
+> building. Rules: be kind, share real setups, label simulations as simulations.
 
 ## 5. "THE BUILDING IS ALIVE" — film storyboard (30–45 s)
 
