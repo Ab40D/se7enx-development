@@ -4,7 +4,7 @@ labels: ["frontend"]
 body:
   - type: markdown
     attributes:
-      value: "Do **not** include passwords, tokens, setup codes, IP addresses of your network or building, or unredacted logs/screenshots. Security problems: see SECURITY.md."
+      value: "Do **not** include passwords, tokens, setup codes, IP addresses of your network or building, or unredacted logs/screenshots. Security problems: see SECURITY.md. For non-security questions, join the official Discord: https://discord.gg/mbAgnsdsG."
   - type: textarea
     id: where
     attributes: { label: "Where in the app?" }

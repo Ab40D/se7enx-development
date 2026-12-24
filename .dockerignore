@@ -24,3 +24,8 @@ deploy
 # documentation is not needed in the image (bridge/README.md is: it is the package readme)
 *.md
 !bridge/README.md
+# The appliance must carry the upstream license and brand notices.
+!LICENSE
+!NOTICE
+!LICENSE-DOCS
+!TRADEMARKS.md

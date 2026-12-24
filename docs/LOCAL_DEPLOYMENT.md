@@ -19,7 +19,7 @@ configuration in a Docker volume, and talks to your Home Assistant, Shelly and K
 * Building the image needs internet access (base images, npm and PyPI packages). **Running** it does not.
 
 There is no official registry image yet. Build it from this repository (step 2 does this
-automatically). Releases are tagged `se7enx:<version>`, currently `se7enx:1.1.0`.
+automatically). Releases are tagged `se7enx:<version>`, currently `se7enx:2.0.0`.
 
 ## 2. Install
 
@@ -27,7 +27,7 @@ automatically). Releases are tagged `se7enx:<version>`, currently `se7enx:1.1.0`
 git clone <your copy of this repository> se7enx   # or download and unpack a release archive
 cd se7enx/deploy/appliance
 cp .env.example .env            # optional: all settings have safe defaults
-docker compose up -d --build    # builds se7enx:1.1.0 and starts it
+docker compose up -d --build    # builds se7enx:2.0.0 and starts it
 docker compose ps               # wait for "(healthy)", usually a few seconds
 docker compose logs se7enx      # shows the one-time setup code
 ```
@@ -150,7 +150,7 @@ Devices that need credentials are marked `credentialsRequired: true`.
 ```bash
 docker compose stop
 docker run --rm --user 0 -v se7enx_se7enx-data:/data:ro -v "$PWD":/backup --entrypoint tar \
-  se7enx:1.1.0 czf /backup/se7enx-data-$(date +%Y%m%d).tgz -C /data .
+  se7enx:2.0.0 czf /backup/se7enx-data-$(date +%Y%m%d).tgz -C /data .
 docker compose start
 ```
 
@@ -159,7 +159,7 @@ docker compose start
 ```bash
 docker compose stop
 docker run --rm --user 0 -v se7enx_se7enx-data:/data -v "$PWD":/backup:ro --entrypoint sh \
-  se7enx:1.1.0 -c 'tar xzf /backup/se7enx-data-YYYYMMDD.tgz -C /data && chown -R se7enx:se7enx /data'
+  se7enx:2.0.0 -c 'tar xzf /backup/se7enx-data-YYYYMMDD.tgz -C /data && chown -R se7enx:se7enx /data'
 docker compose start
 ```
 
@@ -167,7 +167,7 @@ docker compose start
 
 ## 8. Upgrade and rollback
 
-1. Back up (§7) and note the current tag (`SE7ENX_IMAGE`, default `se7enx:1.1.0`).
+1. Back up (§7) and note the current tag (`SE7ENX_IMAGE`, default `se7enx:2.0.0`).
 2. Get the new release source, then build and start it (Compose tags the build with `SE7ENX_IMAGE`):
    `SE7ENX_IMAGE=se7enx:<new> SE7ENX_VERSION=<new> docker compose up -d --build`
    (or put both variables in `.env`).

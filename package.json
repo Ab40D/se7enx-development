@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "description": "SE7ENX Smart Light Experience \u2014 gesture & voice controlled KNX lighting (web app). The KNX bridge lives in ./bridge.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=20.9.0"
   },
@@ -23,6 +23,7 @@
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "build:demo": "SE7ENX_BUILD_TARGET=demo next build",
     "preview:demo": "node scripts/serve-static.mjs out 3200",
+    "validate:governance": "node scripts/validate-governance.mjs",
     "test:e2e:demo": "playwright test -c playwright.demo.config.ts"
   },
   "dependencies": {

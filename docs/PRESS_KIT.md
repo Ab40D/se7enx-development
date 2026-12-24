@@ -2,8 +2,13 @@
 
 **SE7ENX — Give Your Building a Digital Life.**
 Supporting line: *Intelligent Buildings. Human Interaction.*
-Founded and Created by **Abdelkhalek Mammeri** — Founder & Project Lead.
-Licence: MIT — Copyright (c) 2026 Abdelkhalek Mammeri.
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D**
+**Copyright © 2026 Abdelkhalek Mammeri**
+
+Software: [Apache License 2.0](../LICENSE), prospectively from the governance upgrade merge;
+v0.1.0 and earlier remain MIT (historical text: [NOTICE](../NOTICE)). Original documentation:
+[CC BY-NC-SA 4.0](../LICENSE-DOCS). Brand and trademark policy: [TRADEMARKS.md](../TRADEMARKS.md).
 
 Everything in this kit is factual and verifiable in the public demo and the repository.
 No awards, partnerships, user counts or testimonials are claimed — none exist yet.
@@ -53,8 +58,9 @@ he keeps the product vision and release leadership.
 
 Research collaboration (universities, laboratories), engineering collaboration (KNX
 integrators, building-automation and IoT specialists), open-source development and
-technical partnerships: open a GitHub Discussion on the project repository or contact the
-founder on LinkedIn. No partnership exists until it is agreed and announced by both sides.
+technical partnerships: open a GitHub Discussion on the project repository, join the official
+[Discord community](https://discord.gg/mbAgnsdsG), or contact the founder on LinkedIn.
+No partnership exists until it is agreed and announced by both sides.
 
 ## Brand
 
@@ -66,7 +72,7 @@ SE7ENX Pulse · Applications · Community.
 
 ## Boilerplate (50 words)
 
-SE7ENX is an independent, open-source (MIT) intelligent-building platform founded by
-Abdelkhalek Mammeri. A local-first Hub connects KNX, MQTT, Shelly and more into one device
+SE7ENX is an independent, open-source (Apache-2.0; v0.1.0 and earlier MIT) intelligent-building
+platform founded by Abdelkhalek Mammeri. A local-first Hub connects KNX, MQTT, Shelly and more into one device
 model, visualized by a living Digital Twin and automated through a visual studio — try the
 no-registration demo, install it yourself, and build it with the community.

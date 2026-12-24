@@ -8,7 +8,7 @@ version = "2.0.0"
 description = "SE7ENX Bridge — authenticated LAN bridge between the SE7ENX Smart Light web app and a KNXnet/IP interface or router (xknx)."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "Apache-2.0"
 dependencies = [
   "xknx>=4.0,<5",
   "fastapi>=0.140,<1",

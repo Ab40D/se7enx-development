@@ -60,9 +60,9 @@ microphone need HTTPS; voice recognition support varies in Safari.
 
 ## Release process
 1. Merge to `main` with CI green.
-2. Owner creates the public `Ab40D/se7enx-downloads` repository (content in `distribution/downloads-repo/`),
-   a fine-grained token limited to its *Contents*, stored as `DOWNLOADS_TOKEN` in a protected `release`
-   environment, and the Android secrets.
+2. Releases are published on this canonical repository's GitHub Releases. A dedicated downloads
+   repository is optional; if the founder creates one later, configure it explicitly and move releases
+   unchanged. Add the Android signing secrets before expecting a signed APK.
 3. `git tag v2.1.0 && git push origin v2.1.0`. The workflow tests, builds, signs, checksums and publishes.
    Any failure publishes nothing.
 4. Rollback: mark the release as pre-release or delete it, and point users to the previous one. Hub data

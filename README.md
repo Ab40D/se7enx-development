@@ -1,6 +1,8 @@
 # SE7ENX — Give Your Building a Digital Life.
 
-**Intelligent Buildings. Human Interaction.** · **Founded and Created by Abdelkhalek Mammeri** · Founder & Project Lead: [@Ab40D](https://github.com/Ab40D)
+**Intelligent Buildings. Human Interaction.**
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D** ([GitHub](https://github.com/Ab40D)) · **Copyright © 2026 Abdelkhalek Mammeri**
 
 A local-first smart-building platform: dashboard and building twin, lighting, shutters, climate and security
 devices, voice and hand-gesture interaction, KNX, MQTT, Home Assistant and Shelly, in English, French,
@@ -14,7 +16,7 @@ public demo (static site) ──► simulated hub inside the browser (no server,
 
 * **Try the demo locally:** `npm ci && npm run build:demo && npm run preview:demo`
 * **What works:** [feature verification matrix](docs/FEATURE_MATRIX.md) · **Install and releases:** [platforms](docs/PLATFORMS.md)
-* **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Community:** [contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md), [support](SUPPORT.md), [security](SECURITY.md)
+* **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Community:** [Discord](https://discord.gg/mbAgnsdsG), [contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md), [support](SUPPORT.md), [security](SECURITY.md), [community](docs/COMMUNITY.md)
 
 ---
 
@@ -317,5 +319,20 @@ audit/                   security probes + raw results referenced by SECURITY_AU
 
 ## License
 
-MIT for this project's code. Third-party: xknx (MIT), MediaPipe Tasks Vision and the hand
-landmark model (Apache-2.0), Three.js/R3F/Drei (MIT), Radix UI (MIT), Next.js (MIT).
+**Software — Apache License 2.0** ([`LICENSE`](LICENSE)). Releases of SE7ENX up to and
+including **v0.1.0 remain MIT**; the historical MIT license text is preserved in
+[`NOTICE`](NOTICE). The Apache-2.0 change applies prospectively from the merge of the
+governance upgrade pull request into `main` (see [`docs/LICENSING.md`](docs/LICENSING.md)).
+**Original documentation — CC BY-NC-SA 4.0** ([`LICENSE-DOCS`](LICENSE-DOCS)); commercial
+reuse needs separate permission. The SE7ENX name and logo are brand assets owned by the
+founder — see [`TRADEMARKS.md`](TRADEMARKS.md); the software license does not grant
+trademark rights.
+
+Third-party software keeps its own license: xknx (MIT), MediaPipe Tasks Vision and the hand
+landmark model (Apache-2.0), Three.js/R3F/Drei (MIT), Radix UI (MIT), Next.js (MIT), FastAPI
+(MIT), uvicorn (BSD-3-Clause), aiomqtt/paho-mqtt (BSD-3-Clause / EPL-2.0+EDL-1.0),
+websockets (BSD-3-Clause), argon2-cffi (MIT), cryptography (Apache-2.0/BSD).
+
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D**
+**Copyright © 2026 Abdelkhalek Mammeri**

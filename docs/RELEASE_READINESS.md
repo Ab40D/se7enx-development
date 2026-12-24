@@ -1,5 +1,9 @@
 # SE7ENX Community Preview — Release Readiness
 
+> **Historical release-candidate review (2026-12-23).** Current licensing and transition rules
+> are in `docs/LICENSING.md`; the `v0.1.0` tag remains MIT. The license-status notes below are
+> preserved as session evidence, not as the current governance decision.
+
 Prepared 2026-12-23 on the Community Preview release-candidate branch. **The final
 review package (launch steps + all remaining blockers) is `docs/FOUNDER_REVIEW.md`.**
 Note: the `LICENSE` file added in `e62b6ca` (MIT, matching the already-declared license)

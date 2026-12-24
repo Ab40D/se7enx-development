@@ -1,6 +1,13 @@
 # Final review package — SE7ENX Community Preview
 
-**SE7ENX — Founded and Created by Abdelkhalek Mammeri.**
+**SE7ENX — Founded and Created by Abdelkhalek Mammeri**
+**Founder & Project Lead: @Ab40D**
+**Copyright © 2026 Abdelkhalek Mammeri**
+
+> **Historical review (2026-12-23).** Current governance decisions are in `docs/LICENSING.md`;
+> the official Discord invitation is https://discord.gg/mbAgnsdsG, and the `v0.1.0` tag remains
+> MIT. Entries below describe the earlier review, not the current governance status.
+
 Prepared 2026-12-23 for the founder's final review. Branch
 `arena/e4677546-se7enx-development` (private repo `Ab40D/se7enx-development`), commits
 `73f39bb` (Community Preview RC), `bf75eb9` (RC2) and `e62b6ca` (finish pass). **Nothing in

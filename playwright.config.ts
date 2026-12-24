@@ -14,11 +14,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
-    // Optional: point at a locally provided Chromium (e.g. in sandboxes without Playwright's CDN).
-    ...(process.env.SE7ENX_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.SE7ENX_CHROMIUM_PATH } } : {}),
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: "retain-on-failure",
     launchOptions: {
+      // Optional: point at a locally provided Chromium (e.g. in sandboxes without Playwright's CDN).
+      ...(process.env.SE7ENX_CHROMIUM_PATH ? { executablePath: process.env.SE7ENX_CHROMIUM_PATH } : {}),
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
     },
   },
