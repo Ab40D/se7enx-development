@@ -1,5 +1,16 @@
 # Changelog
 
+## Governance upgrade — pending PR merge (2026-12-24)
+
+- Software licensing and package/container metadata move to Apache-2.0 prospectively from the
+  governance upgrade PR merge into `main`; original documentation is CC BY-NC-SA 4.0.
+- The existing `v0.1.0` tag at `5a5353d599c111e10410d94fd0c4fdf66ea15443` and releases through
+  v0.1.0 remain MIT. The historical MIT text is preserved verbatim in `NOTICE`; no tag or Git
+  history is rewritten.
+- The official Discord invitation is integrated into community documentation and GitHub templates.
+- The governance PR is left unmerged for founder review. The actual merge commit hash will be
+  recorded in `NOTICE` and `docs/LICENSING.md` after that merge.
+
 ## Community Preview RC — 2026-12-23
 
 _Launch execution, repository (same day):_ the launch token cannot create repositories, so

@@ -1,8 +1,12 @@
 # Licensing, CLA and trademark: options for the founder
 
+> **Historical options analysis (2026-12-23).** The current decision and transition rules are in
+> [LICENSING.md](LICENSING.md). The file-status statements below describe the pre-upgrade tree;
+> the existing `v0.1.0` tag remains MIT.
+
 Not legal advice. Nothing here changes a licence; the founder decides, ideally with a lawyer.
 
-**Current facts.** `package.json`, `bridge/pyproject.toml` and the Docker label declare MIT; this repository
+**Pre-upgrade facts.** `package.json`, `bridge/pyproject.toml` and the Docker label declare MIT; this repository
 has no `LICENSE` file. `Ab40D/NEXORA` is public with an MIT `LICENSE` (Copyright (c) 2026 Abdelkhalek
 Mammeri) and contains much of this code. MIT grants already given cannot be withdrawn for copies obtained.
 

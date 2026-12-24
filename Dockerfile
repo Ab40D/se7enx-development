@@ -31,7 +31,7 @@ ARG SE7ENX_VERSION=dev
 LABEL org.opencontainers.image.title="SE7ENX" \
       org.opencontainers.image.description="Local-first SE7ENX smart-building hub and web UI (Home Assistant, Shelly, KNX)" \
       org.opencontainers.image.version="${SE7ENX_VERSION}" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 # Appliance defaults (override in deploy/appliance/.env):
 # - same-origin UI only: Host allowlist "auto", no cross-origin web apps
@@ -53,6 +53,8 @@ RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/
  && install -d -o se7enx -g se7enx -m 0750 /data
 
 WORKDIR /app
+# Keep the upstream licence and attribution notices in distributed appliance images.
+COPY LICENSE NOTICE LICENSE-DOCS TRADEMARKS.md /app/licenses/
 COPY bridge/pyproject.toml bridge/README.md bridge/constraints.txt /tmp/se7enx-bridge/
 COPY bridge/se7enx_bridge /tmp/se7enx-bridge/se7enx_bridge
 # constraints.txt pins the exact runtime versions the hub was tested with

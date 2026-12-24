@@ -1,0 +1,83 @@
+SE7ENX
+SE7ENX — Founded and Created by Abdelkhalek Mammeri
+Founder & Project Lead: @Ab40D
+Copyright © 2026 Abdelkhalek Mammeri
+All rights reserved.
+
+This NOTICE file is part of the SE7ENX project and is distributed under the
+Apache License 2.0 (see the LICENSE file). It provides required attribution and
+preserves the project's historical licence text. This NOTICE does not itself
+modify the licence of any file; see LICENSE and LICENSE-DOCS.
+
+----------------------------------------------------------------------------
+Software licence transition
+----------------------------------------------------------------------------
+The SE7ENX software in this repository is licensed under the Apache License,
+Version 2.0, effective from the merge of the governance upgrade pull request
+into the `main` branch.
+
+The exact merge commit hash of that pull request will be recorded here once it
+is merged (pending founder review). Until then, the merge of the governance
+upgrade PR into `main` is the intended effective transition point.
+
+Releases of SE7ENX up to and including v0.1.0 remain available under the
+original MIT License reproduced below. The existing v0.1.0 tag points to commit
+5a5353d599c111e10410d94fd0c4fdf66ea15443 and contains the MIT LICENSE; that tag
+is unchanged. No Git history is rewritten and no historical release tag is
+modified by this change.
+
+This transition does NOT grant any trademark rights. See TRADEMARKS.md.
+
+----------------------------------------------------------------------------
+Historical MIT License text (preserved verbatim)
+----------------------------------------------------------------------------
+The following MIT License text applied to SE7ENX before the Apache-2.0
+transition. It is preserved here for historical reference and for any
+distribution that was made available as SE7ENX v0.1.0 or earlier.
+
+MIT License
+
+Copyright (c) 2026 Abdelkhalek Mammeri
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------------
+Third-party software
+----------------------------------------------------------------------------
+SE7ENX integrates third-party software that keeps its own licence. This is not
+an exhaustive list; see the README "License" section and each dependency's own
+licence notice.
+
+  * xknx (MIT) — KNXnet/IP client used by the SE7ENX Bridge.
+  * aiomqtt (BSD-3-Clause), which uses paho-mqtt (EPL-2.0 / EDL-1.0) — MQTT.
+  * fastapi (MIT), uvicorn (BSD-3-Clause) — Hub web framework.
+  * websockets (BSD-3-Clause) — Home Assistant WebSocket client.
+  * argon2-cffi (MIT) — password hashing.
+  * cryptography (Apache-2.0 / BSD-3-Clause) — local TLS.
+  * MediaPipe Tasks Vision and the hand-landmark model (Apache-2.0) — gesture
+    recognition. (Note: the MediaPipe library sends usage telemetry to Google;
+    see the README Privacy section.)
+  * Three.js / @react-three/fiber / @react-three/drei (MIT) — 3D Digital Twin.
+  * Radix UI (MIT) — UI primitives.
+  * Next.js / React (MIT) — web application framework.
+  * Node-RED (Apache-2.0) is referenced for research only and is not a
+    dependency.
+
+SE7ENX, its name and logo are not affiliated with, nor endorsed by, any
+third-party project named above.
